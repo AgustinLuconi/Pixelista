@@ -1,0 +1,86 @@
+@import 'tailwindcss';
+
+/* Colores y tipografía de Pixelista. Se usan como clases de Tailwind: bg-panel, text-muted, border-line… */
+@theme {
+  --color-bg: #121214;
+  --color-rail: #18181b;
+  --color-panel: #1c1c20;
+  --color-panel2: #24242a;
+  --color-line: #2e2e36;
+  --color-ink: #f3f3f6;
+  --color-muted: #a3a3ae;
+  --color-dim: #6f6f7a;
+  --color-accent: #ff4f7b;
+  --color-accent-soft: rgb(255 79 123 / 0.16);
+  --color-ok: #3ddc97;
+  --color-warn: #ffb020;
+  --color-err: #ff5d5d;
+  --font-sans: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: Outfit, Inter, sans-serif;
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply m-0 overflow-hidden bg-bg font-sans text-[14px] leading-[1.45] text-ink;
+  }
+  * {
+    min-width: 0;
+  }
+  button {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  input[type='range'] {
+    accent-color: var(--color-accent);
+  }
+}
+
+/* Fondo a cuadros para ver la transparencia del diseño. */
+.checker {
+  background-color: #fff;
+  background-image:
+    linear-gradient(45deg, #d9d9de 25%, transparent 25%),
+    linear-gradient(-45deg, #d9d9de 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #d9d9de 75%),
+    linear-gradient(-45deg, transparent 75%, #d9d9de 75%);
+  background-size: 20px 20px;
+  background-position:
+    0 0,
+    0 10px,
+    10px -10px,
+    -10px 0;
+}
+
+.stage-dots {
+  background-color: #0d0d0f;
+  background-image: radial-gradient(#1d1d22 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.animate-pop {
+  animation: pop 0.18s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
