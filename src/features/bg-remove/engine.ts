@@ -6,7 +6,8 @@ import { editor } from '@/core/editor';
 import type { PxObject } from '@/core/types';
 import { createCanvas, ctx2d, loadImage, uid } from '@/core/util';
 import { fitSize } from '@/lib/ai/mask';
-import { applyMask, blurImage, getMask, isModelReady, refineMask } from '@/lib/ai/segment';
+import { applyMask, blurImage, refineMask } from '@/lib/ai/segment';
+import { services } from '@/services';
 import {
   FILL_ROLE,
   WORK_SIDE,
@@ -91,7 +92,7 @@ async function ensureCache(data: BgData, onProgress?: Progress): Promise<CacheEn
   if (hit) return hit;
   const el = await loadImage(data.originalSrc);
   const src = scaledCopy(el, el.naturalWidth, el.naturalHeight);
-  const mask = await getMask(src, { onProgress });
+  const mask = await services.ai.getMask(src, { onProgress });
   const entry: CacheEntry = { src, mask: workMask(mask), strokes: [] };
   cache.set(data.bgKey, entry);
   return entry;
@@ -180,13 +181,13 @@ export async function recompose(img: Img): Promise<void> {
 
 /** Quita el fondo de la imagen. Devuelve el tiempo que tardó (ms). */
 export async function cut(img: Img): Promise<number> {
-  const first = !isModelReady();
+  const first = !services.ai.isSegmentationReady();
   const b = editor.busy(first ? 'Descargando el modelo de IA (solo la primera vez)…' : 'Quitando el fondo…');
   const t0 = performance.now();
   try {
     const { canvas: src, cropped } = sourceCanvas(img);
     const originalSrc = cropped ? src.toDataURL('image/png') : img.getSrc();
-    const mask = await getMask(src, { onProgress: (f, t) => b.update(f, t) });
+    const mask = await services.ai.getMask(src, { onProgress: (f, t) => b.update(f, t) });
     const key = uid('bg');
     cache.set(key, { src, mask: workMask(mask), strokes: [] });
     img.erData = startCut(img.erData, key, originalSrc);

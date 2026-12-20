@@ -99,7 +99,8 @@ async function getSubject(src: HTMLCanvasElement): Promise<HTMLCanvasElement> {
   if (mod.cutout && mod.cutoutKey === mod.sourceKey) return mod.cutout;
   const b = editor.busy('Recortando el sujeto…');
   try {
-    const { removeBackground } = await import('@/lib/ai/segment');
+    const { services } = await import('@/services');
+    const { removeBackground } = services.ai;
     const cut = await removeBackground(src, {
       onProgress: (f, t) => b.update(typeof f === 'number' ? f : null, t),
     });

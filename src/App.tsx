@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { editor } from '@/core/editor';
-import { loadDesign, saveDesign } from '@/core/storage';
+import { CURRENT_PROJECT, services } from '@/services';
 import { uiActions } from '@/core/store';
 import { debounce } from '@/core/util';
 import { TOOLS } from '@/features/registry';
@@ -17,7 +17,7 @@ let started = false;
 async function start(): Promise<void> {
   if (started) return;
   started = true;
-  const saved = await loadDesign();
+  const saved = await services.projects.load(CURRENT_PROJECT);
   if (saved?.width) {
     try {
       await editor.load(saved);
@@ -28,7 +28,10 @@ async function start(): Promise<void> {
   } else editor.newDesign(1080, 1080);
   editor.on(
     'change',
-    debounce(() => void saveDesign(editor.serialize()), 1200),
+    debounce(
+      () => void services.projects.save(CURRENT_PROJECT, editor.serialize()).catch(() => undefined),
+      1200,
+    ),
   );
   const first = TOOLS[0];
   if (first) uiActions.openTool(first.id);

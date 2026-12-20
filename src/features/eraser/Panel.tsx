@@ -5,7 +5,7 @@ import { PencilBrush, type FabricImage, type Path } from 'fabric';
 import { editor, isImage } from '@/core/editor';
 import { useUI } from '@/core/store';
 import type { PxObject } from '@/core/types';
-import { inpaint } from '@/lib/ai/inpaint';
+import { services } from '@/services';
 import { cx } from '@/ui/cx';
 import { Button, Hint, Section, Slider, Stack } from '@/ui/kit';
 import { buildMask, type StrokeLike } from './mask';
@@ -143,7 +143,7 @@ export function Panel() {
       const src = editor.getImageCanvas(img);
       // fabric.Path cumple StrokeLike (path, pathOffset, strokeWidth, calcTransformMatrix).
       const mask = buildMask(img, strokes.current as unknown as StrokeLike[], src.width, src.height);
-      const out = await inpaint(src, mask, { onProgress: (f) => b.update(f) });
+      const out = await services.ai.inpaint(src, mask, { onProgress: (f) => b.update(f) });
       // Primero se quitan los trazos (no van al historial) y después se cambia el bitmap (eso sí se guarda).
       // Con keepCrop, una imagen recortada conserva su parte oculta.
       clearStrokes();

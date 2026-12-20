@@ -7,7 +7,7 @@ import type { Path } from 'fabric';
 import { editor } from '@/core/editor';
 import { useActiveImage } from '@/core/hooks';
 import type { PxObject } from '@/core/types';
-import { isModelReady } from '@/lib/ai/segment';
+import { services } from '@/services';
 import { Button, Chips, ColorField, Empty, Hint, Section, Slider, Stack } from '@/ui/kit';
 import { useSynced } from '@/ui/useSynced';
 import {
@@ -209,7 +209,7 @@ export function Panel() {
             <p className="m-0 text-xs text-muted">
               {data
                 ? 'Fondo quitado. Ajustá el borde o elegí un fondo nuevo.'
-                : isModelReady()
+                : services.ai.isSegmentationReady()
                   ? ''
                   : 'La primera vez se descarga el modelo de IA (unos 4,5 MB).'}
             </p>

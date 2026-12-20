@@ -45,12 +45,25 @@ src/
   ui/           componentes reutilizables (botones, deslizadores, mosaicos, íconos)
   layout/       barra superior, barra de herramientas, panel, lienzo y diálogos
   features/     una carpeta por herramienta: index.ts, Panel.tsx, lógica pura y sus tests
+  services/     capa de datos: proyectos, imágenes e IA detrás de interfaces (hoy, implementación local)
   lib/          IA (quitar fondo y borrador) y encuadre de fotos en marcos
   workers/      cálculo pesado fuera del hilo principal
 public/         logo, íconos de la app, modelo de IA (models/) y motor wasm (ort/, se copia al instalar)
 e2e/            pruebas de punta a punta con Playwright
 scripts/        utilidades de compilación
 ```
+
+### Capa de datos y servicios
+
+La app no habla directo con el almacenamiento ni con la IA: todo pasa por `src/services/`, que define tres interfaces.
+
+| Servicio   | Hoy (local, en el navegador)         | A futuro (con backend)               |
+| ---------- | ------------------------------------ | ------------------------------------ |
+| `projects` | Diseños guardados en IndexedDB       | Base de datos en la nube con cuentas |
+| `assets`   | Imágenes dentro del diseño (dataURL) | Almacenamiento de archivos           |
+| `ai`       | Modelos en Web Workers               | Modelos más grandes en un servidor   |
+
+Para sumar un backend se escribe otra implementación de esas interfaces (por ejemplo `src/services/supabase/`) y se elige en `src/services/index.ts`. Las herramientas no cambian.
 
 Cada herramienta es independiente: exporta una definición (`id`, etiqueta, ícono, orden y su panel de React) y se registra en `src/features/registry.ts`. [AGENTS.md](AGENTS.md) explica la API del núcleo y cómo sumar una herramienta.
 
@@ -94,7 +107,8 @@ En Chrome, Edge o Android aparece el botón **Instalar** en la barra superior (o
 
 - **Lumista:** editor de fotos tipo Photoshop (capas avanzadas, selecciones, retoque), en su propio repositorio.
 - **Escenia:** editor de video para redes (línea de tiempo, textos, música, exportar MP4), en su propio repositorio.
-- **A futuro: hosting con servidor.** Mientras todo corra en el navegador alcanza con GitHub Pages. Si más adelante sumamos cuentas de usuario, guardado en la nube o IA pesada en servidor, hará falta otro hosting, como Cloudflare Pages o Vercel, que también tienen plan gratuito.
+- **A futuro: backend.** Por ahora Pixelista es solo frontend, como Photopea o Excalidraw. Un backend se justifica si sumamos cuentas y proyectos en la nube, links para compartir o editar entre varios, IA pesada (generar imágenes desde texto) o exportar video largo en servidor. La opción prevista es [Supabase](https://supabase.com) (cuentas, base de datos y archivos, con plan gratuito), conectado a través de la capa de servicios.
+- **A futuro: hosting con servidor.** Mientras todo corra en el navegador alcanza con GitHub Pages. Con backend o IA en servidor, conviene Cloudflare Pages o Vercel, que también tienen plan gratuito.
 
 ## Licencias
 

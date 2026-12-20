@@ -20,7 +20,8 @@ src/
                FileButton, Tile, Hint, Empty, Stack, Grid, CanvasView, DialogFooter), cx.ts, useSynced.ts
   layout/      barra superior, barra de herramientas, panel, lienzo, diálogos
   features/    una carpeta por herramienta: index.ts (exporta `tool`) + Panel.tsx + lógica + *.test.ts
-  lib/ai/      segment.ts (quitar fondo) e inpaint.ts (borrador): API para el hilo principal
+  services/    capa de datos: `services.projects`, `services.assets`, `services.ai` (interfaces en types.ts, hoy implementación local)
+  lib/ai/      segment.ts (quitar fondo) e inpaint.ts (borrador): implementación local que usa services.ai
   workers/     *.worker.ts (cálculo pesado fuera del hilo principal)
 public/        logo, íconos, models/u2netp.onnx, ort/ (wasm, se copia en postinstall)
 e2e/           pruebas de Playwright
@@ -63,6 +64,12 @@ El registro está en `src/features/registry.ts` (ya incluye las 10 herramientas)
 - Avisos y diálogos: `editor.toast(texto, 'ok'|'err')`, `const b = editor.busy('…'); b.update(0.5, 'texto'); b.done()`,
   `uiActions.dialog(título, <Componente/>, acciones?)` (`src/core/store.ts`); un diálogo con estado propio usa `DialogFooter`.
 - Archivos de public/: `assetUrl('ruta')` y `modelUrl('u2netp.onnx')` (`src/core/assets.ts`). Pasá URLs absolutas a los workers.
+
+## Capa de datos
+
+Guardar o cargar proyectos, subir imágenes y usar IA se hace siempre con `import { services } from '@/services'`
+(`services.projects`, `services.assets`, `services.ai`), nunca importando IndexedDB, workers o un servidor directo.
+Así se puede sumar un backend (por ejemplo Supabase) escribiendo otra implementación de las interfaces de `src/services/types.ts`.
 
 ## Reglas
 
