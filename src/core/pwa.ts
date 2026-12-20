@@ -18,7 +18,8 @@ export function initPWA(): void {
   });
   window.addEventListener('appinstalled', () => useInstall.setState({ prompt: null, installed: true }));
   // Dentro de un iframe (por ejemplo en Claude) no se registra: el service worker no está permitido ahí.
-  if (import.meta.env.PROD && 'serviceWorker' in navigator && window.top === window.self) {
+  const enabled = import.meta.env.PROD && import.meta.env.VITE_NO_SERVICE_WORKER !== '1';
+  if (enabled && 'serviceWorker' in navigator && window.top === window.self) {
     import('virtual:pwa-register')
       .then(({ registerSW }) => registerSW({ immediate: true }))
       .catch((e: unknown) => console.warn('No se pudo registrar el service worker', e));

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 const out = 'dist-claude';
 execSync(`npx vite build --outDir ${out} --emptyOutDir`, {
   stdio: 'inherit',
-  env: { ...process.env, VITE_MODEL_BASE64: '1' },
+  env: { ...process.env, VITE_MODEL_BASE64: '1', VITE_NO_SERVICE_WORKER: '1' },
 });
 const models = join(out, 'models');
 for (const f of readdirSync(models).filter((f) => f.endsWith('.onnx'))) {
