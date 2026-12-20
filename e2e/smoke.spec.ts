@@ -26,10 +26,10 @@ test('la app abre y cada herramienta muestra su panel sin errores', async ({ pag
 test('nuevo diseño, deshacer y exportar', async ({ page }) => {
   const errors = collectErrors(page);
   await openApp(page);
-  await page.getByRole('button', { name: 'Nuevo' }).click();
-  await page.getByRole('button', { name: /Miniatura de YouTube/ }).click();
+  await page.getByRole('button', { name: 'Nuevo', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /Miniatura de YouTube/ }).click();
   await page.getByRole('button', { name: 'Crear' }).click();
-  await expect(page.getByText('1280 × 720 px')).toBeVisible();
+  await expect(page.getByTestId('size-badge')).toHaveText('1280 × 720 px');
   await page.getByRole('button', { name: /Exportar/ }).click();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Descargar' }).click();

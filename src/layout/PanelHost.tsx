@@ -38,7 +38,7 @@ export function PanelHost() {
           onClick={() => uiActions.setPanelOpen(false)}
         />
       </div>
-      <div className="flex-1 overflow-y-auto px-4 pt-1 pb-6">
+      <div key={active ?? 'none'} className="flex-1 overflow-y-auto px-4 pt-1 pb-6">
         {tool && (
           <ToolBoundary key={tool.id}>
             <tool.Panel />

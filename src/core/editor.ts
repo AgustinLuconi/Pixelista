@@ -451,7 +451,8 @@ class Editor {
   async save(data: Blob | string, filename: string): Promise<boolean> {
     type Downloads = { save(r: { filename: string; data: Blob | string }): Promise<unknown> };
     try {
-      const pending = window.claude?.use?.('downloads') as Promise<Downloads | null> | undefined;
+      const host = window as Window & { claude?: { use?: (name: string) => Promise<unknown> } };
+      const pending = host.claude?.use?.('downloads') as Promise<Downloads | null> | undefined;
       const dl = pending
         ? await Promise.race([pending, new Promise<undefined>((r) => setTimeout(() => r(undefined), 4000))])
         : undefined;
