@@ -4,6 +4,7 @@
 // Si más adelante se suma un modelo (p. ej. LaMa), se puede enchufar acá sin cambiar el contrato.
 import { createCanvas, ctx2d } from '@/core/util';
 import type { InpaintWorkerMessage } from '@/workers/inpaint.worker';
+import { UserFacingError } from './errors';
 import {
   cropMask,
   featherBlend,
@@ -104,13 +105,22 @@ export async function inpaint(
   }
 
   const t0 = performance.now();
-  let result = await runInWorker(payload, onProgress);
-  inpaintStats.usedWorker = !!result;
-  // Plan B: mismo algoritmo en el hilo principal, cediendo el control entre pasos.
-  result ??= await inpaintCore(payload, {
-    onProgress,
-    pause: () => new Promise((res) => setTimeout(res, 0)),
-  });
+  let result: Uint8ClampedArray;
+  try {
+    const fromWorker = await runInWorker(payload, onProgress);
+    inpaintStats.usedWorker = !!fromWorker;
+    // Plan B: mismo algoritmo en el hilo principal, cediendo el control entre pasos.
+    result =
+      fromWorker ??
+      (await inpaintCore(payload, {
+        onProgress,
+        pause: () => new Promise((res) => setTimeout(res, 0)),
+      }));
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    // "No hay suficiente imagen alrededor…" se puede mostrar tal cual; el resto, con un mensaje genérico.
+    throw msg.startsWith('No hay') ? new UserFacingError(msg, { cause: e }) : e;
+  }
   onProgress?.(1);
   inpaintStats.lastMs = Math.round(performance.now() - t0);
   inpaintStats.size = [payload.width, payload.height];

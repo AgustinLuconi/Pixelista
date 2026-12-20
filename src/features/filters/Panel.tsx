@@ -4,13 +4,26 @@
 import { useEffect, useRef, useState } from 'react';
 import { editor } from '@/core/editor';
 import { useActiveImage } from '@/core/hooks';
+import { UploadAction } from '@/features/uploads/UploadAction';
+import { cx } from '@/ui/cx';
+import { Icon } from '@/ui/icons';
 import { Button, Chips, Empty, Field, Grid, Hint, Section, Slider, Stack, Tile } from '@/ui/kit';
 import { formatZoom, rotateAngle } from './chain';
-import { applyCrop, applyToAll, drawThumbs, pushState, THUMB, thumbsKey, type Img } from './engine';
+import {
+  applyCrop,
+  applyToAll,
+  drawThumbs,
+  pushState,
+  showOriginal,
+  THUMB,
+  thumbsKey,
+  type Img,
+} from './engine';
 import { PRESETS } from './presets';
 import {
   ADJ_DEFAULT,
   CROP_DEFAULT,
+  isNeutralAdjust,
   readState,
   type AdjustKey,
   type CropBox,
@@ -115,7 +128,12 @@ export function Panel() {
   const [tab, setTab] = useState<Tab>(lastTab);
   const live = useLivePreview(img);
 
-  if (!img) return <Empty>Seleccioná una imagen del diseño para aplicarle filtros y ajustes.</Empty>;
+  if (!img)
+    return (
+      <Empty action={<UploadAction />}>
+        Seleccioná una imagen del diseño para aplicarle filtros y ajustes.
+      </Empty>
+    );
 
   /** Cambia el estado: 'live' mientras se arrastra, 'commit' al soltar. */
   const update = (next: FilterState, mode: 'live' | 'commit', opts?: { crop?: boolean }) => {
@@ -287,8 +305,13 @@ export function Panel() {
       )}
 
       <Section>
-        <Grid cols={2}>
-          <Button className="text-[12.5px]" onClick={reset}>
+        <CompareButton img={img} disabled={st.preset === 'original' && isNeutralAdjust(st.adjust)} />
+        <Grid cols={2} className="mt-2">
+          <Button
+            className="text-[12.5px]"
+            title="Quita el filtro y los ajustes (no el recorte ni el giro)"
+            onClick={reset}
+          >
             Restablecer
           </Button>
           <Button className="text-[12.5px]" title="Aplicar a todas las imágenes del diseño" onClick={toAll}>
@@ -297,6 +320,56 @@ export function Panel() {
         </Grid>
       </Section>
     </Stack>
+  );
+}
+
+/**
+ * "Ver original": mientras se mantiene apretado (mouse, dedo o teclado) se ve la foto sin filtros ni ajustes.
+ * Solo cambia lo que se dibuja: el diseño, el historial y lo que se guarda no se tocan.
+ */
+function CompareButton({ img, disabled }: { img: Img; disabled: boolean }) {
+  const [holding, setHolding] = useState(false);
+  useEffect(() => {
+    if (!holding) return;
+    const restore = showOriginal(img);
+    const end = () => setHolding(false);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+    window.addEventListener('blur', end);
+    return () => {
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      window.removeEventListener('blur', end);
+      restore();
+    };
+  }, [holding, img]);
+  const off = disabled && !holding;
+  return (
+    <button
+      type="button"
+      disabled={off}
+      aria-pressed={holding}
+      title="Mantené apretado para ver la foto sin filtros ni ajustes"
+      className={cx(
+        'inline-flex min-h-[38px] w-full touch-none items-center justify-center gap-2 rounded-[9px] border px-3.5 text-[12.5px] font-semibold select-none disabled:cursor-default disabled:opacity-40',
+        holding ? 'border-accent bg-accent-soft' : 'border-line bg-panel2 hover:border-[#44444f]',
+      )}
+      onPointerDown={(e) => {
+        if (e.button === 0) setHolding(true);
+      }}
+      onKeyDown={(e) => {
+        if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
+          e.preventDefault();
+          setHolding(true);
+        }
+      }}
+      onKeyUp={() => setHolding(false)}
+      onBlur={() => setHolding(false)}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <Icon name="eye" />
+      {holding ? 'Viendo el original' : 'Mantené apretado para ver el original'}
+    </button>
   );
 }
 

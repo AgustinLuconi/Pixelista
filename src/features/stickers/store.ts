@@ -43,6 +43,8 @@ interface StickerUI {
   preview: HTMLCanvasElement | null;
   caption: string;
   font: 'Bangers' | 'Anton';
+  /** Resultado de la última descarga para WhatsApp (peso final). */
+  lastExport: { text: string; ok: boolean } | null;
 }
 
 export const useSticker = create<StickerUI>(() => ({
@@ -51,6 +53,7 @@ export const useSticker = create<StickerUI>(() => ({
   preview: null,
   caption: '',
   font: 'Bangers',
+  lastExport: null,
 }));
 
 type StickerImage = FabricImage & PxObject;
@@ -97,11 +100,15 @@ async function getSubject(src: HTMLCanvasElement): Promise<HTMLCanvasElement> {
   if (!o.auto) return shapeClip(src, o.shape);
   if (hasTransparency(src)) return src; // ya viene recortada
   if (mod.cutout && mod.cutoutKey === mod.sourceKey) return mod.cutout;
-  const b = editor.busy('Recortando el sujeto…');
+  const { services } = await import('@/services');
+  // La primera vez se baja el modelo: el aviso lo dice para que nadie piense que se colgó.
+  const b = editor.busy(
+    services.ai.isSegmentationReady()
+      ? 'Recortando el sujeto…'
+      : 'Descargando el modelo de IA (solo la primera vez)…',
+  );
   try {
-    const { services } = await import('@/services');
-    const { removeBackground } = services.ai;
-    const cut = await removeBackground(src, {
+    const cut = await services.ai.removeBackground(src, {
       onProgress: (f, t) => b.update(typeof f === 'number' ? f : null, t),
     });
     if (!cut.width) throw new Error('Recorte vacío');

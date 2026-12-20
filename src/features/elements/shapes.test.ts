@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { QUICK_COLORS, SHAPES, designScale, polyPoints, previewInner, shapeName, starPoints } from './shapes';
+import {
+  QUICK_COLORS,
+  SHAPES,
+  cascadeSpot,
+  designScale,
+  polyPoints,
+  previewInner,
+  shapeName,
+  starPoints,
+} from './shapes';
 
 describe('figuras', () => {
   it('hay 12 figuras con ids únicos y algo para dibujar', () => {
@@ -38,5 +47,22 @@ describe('figuras', () => {
     expect(designScale(1080, 1080)).toBe(1080);
     expect(designScale(10, 10)).toBe(200);
     expect(designScale(10000, 10000)).toBe(6000);
+  });
+});
+
+describe('cascadeSpot', () => {
+  it('usa el lugar pedido si está libre', () => {
+    expect(cascadeSpot({ left: 100, top: 50 }, [{ left: 300, top: 50 }], 20)).toEqual({ left: 100, top: 50 });
+  });
+  it('se corre en diagonal mientras haya algo justo ahí', () => {
+    const taken = [
+      { left: 100, top: 50 },
+      { left: 120.4, top: 70.2 },
+    ];
+    expect(cascadeSpot({ left: 100, top: 50 }, taken, 20)).toEqual({ left: 140, top: 90 });
+  });
+  it('si todo está ocupado vuelve al lugar pedido', () => {
+    const taken = Array.from({ length: 10 }, (_, k) => ({ left: k * 10, top: k * 10 }));
+    expect(cascadeSpot({ left: 0, top: 0 }, taken, 10, 3)).toEqual({ left: 0, top: 0 });
   });
 });

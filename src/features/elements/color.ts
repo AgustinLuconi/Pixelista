@@ -36,3 +36,26 @@ export function isLight(c: unknown): boolean {
     return false;
   }
 }
+
+/**
+ * Paleta del diseño: los colores que ya se usan, sin repetir, de los más usados a los menos usados
+ * (a igual cantidad, en el orden en que aparecen). Ignora vacíos, transparentes y valores que no son colores.
+ */
+export function documentPalette(values: readonly unknown[], max = 12): string[] {
+  const count = new Map<string, number>();
+  for (const v of values) {
+    if (typeof v !== 'string' || isNoFill(v)) continue;
+    let hex = '';
+    try {
+      if (!new Color(v).isUnrecognised) hex = toHex(v, '');
+    } catch {
+      hex = '';
+    }
+    if (hex) count.set(hex, (count.get(hex) ?? 0) + 1);
+  }
+  return [...count.entries()]
+    .map(([hex, n], i) => ({ hex, n, i }))
+    .sort((a, b) => b.n - a.n || a.i - b.i)
+    .slice(0, max)
+    .map((x) => x.hex);
+}

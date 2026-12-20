@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PxObject } from '@/core/types';
 import { CATEGORIES, EXTRA_SIZES, TEMPLATES } from './library';
-import { fontSpecs } from './templates';
+import { appliedMessage, fontSpecs, serialQueue, undoHint } from './templates';
 import { SIZE_PRESETS } from '@/core/presets';
 
 describe('biblioteca de plantillas', () => {
@@ -59,5 +59,48 @@ describe('fontSpecs', () => {
     expect(specs).toContain('italic 400 40px "Playfair Display"');
     expect(specs).toContain('900 40px "Playfair Display"');
     expect(new Set(specs).size).toBe(specs.length);
+  });
+});
+
+describe('aviso al aplicar una plantilla', () => {
+  it('si reemplazó un diseño, recuerda cómo deshacer según el equipo', () => {
+    expect(undoHint({ mac: false, touch: false })).toBe('Podés deshacer con Ctrl+Z.');
+    expect(undoHint({ mac: true, touch: false })).toBe('Podés deshacer con ⌘Z.');
+    expect(undoHint({ mac: true, touch: true })).toBe('Podés deshacer con el botón Deshacer.');
+    expect(appliedMessage(true, true, 'Podés deshacer con Ctrl+Z.')).toBe(
+      'Plantilla aplicada. Podés deshacer con Ctrl+Z.',
+    );
+  });
+
+  it('sobre un lienzo vacío explica cómo seguir', () => {
+    expect(appliedMessage(false, true, 'x')).toMatch(/marco para poner tu foto/);
+    expect(appliedMessage(false, false, 'x')).toBe('Listo. Tocá un texto para editarlo.');
+  });
+});
+
+describe('serialQueue', () => {
+  it('corre las tareas de a una y en orden, aunque alguna falle', async () => {
+    const run = serialQueue(() => Promise.resolve());
+    const log: string[] = [];
+    let running = 0;
+    const task =
+      (name: string, fail = false) =>
+      async () => {
+        running++;
+        expect(running).toBe(1);
+        log.push('start ' + name);
+        await new Promise((r) => setTimeout(r, 5));
+        log.push('end ' + name);
+        running--;
+        if (fail) throw new Error(name);
+        return name;
+      };
+    const a = run(task('a'));
+    const b = run(task('b', true));
+    const c = run(task('c'));
+    await expect(a).resolves.toBe('a');
+    await expect(b).rejects.toThrow('b');
+    await expect(c).resolves.toBe('c');
+    expect(log).toEqual(['start a', 'end a', 'start b', 'end b', 'start c', 'end c']);
   });
 });

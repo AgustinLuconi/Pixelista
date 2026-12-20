@@ -1,9 +1,11 @@
 // Herramienta "Stickers": convierte una foto en sticker (sujeto recortado + borde + sombra), le suma un texto
 // tipo meme, lo exporta en PNG o WebP para WhatsApp y ofrece insignias vectoriales listas.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { cx } from '@/ui/cx';
 import { editor } from '@/core/editor';
 import { useEditorEvent } from '@/core/hooks';
 import { debounce } from '@/core/util';
+import { services } from '@/services';
 import {
   Button,
   Chips,
@@ -63,7 +65,7 @@ function Preview({ canvas }: { canvas: HTMLCanvasElement | null }) {
         ref={ref}
         className={canvas ? '[&>canvas]:block [&>canvas]:max-h-[220px] [&>canvas]:max-w-full' : 'hidden'}
       />
-      {!canvas && <p className="m-0 text-[12.5px] text-muted">Tu sticker aparece acá</p>}
+      {!canvas && <p className="m-0 text-[12.5px] text-muted">Subí una foto y tu sticker aparece acá</p>}
     </div>
   );
 }
@@ -101,7 +103,7 @@ function Badges() {
 }
 
 export function Panel() {
-  const { opts, label, preview, caption, font } = useSticker();
+  const { opts, label, preview, caption, font, lastExport } = useSticker();
 
   // Retocar un sticker ya colocado al volver a seleccionarlo.
   useEditorEvent(
@@ -161,6 +163,12 @@ export function Panel() {
           <Check checked={opts.auto} onChange={(v) => apply({ auto: v })}>
             Recortar el sujeto automáticamente
           </Check>
+          {opts.auto && !services.ai.isSegmentationReady() && (
+            <Hint>
+              La primera vez se descarga el modelo de IA (unos 4,5 MB) y tarda un poco más. La foto no sale de
+              tu dispositivo.
+            </Hint>
+          )}
           {!opts.auto && (
             <Stack>
               <Hint>Forma si no se recorta:</Hint>
@@ -254,6 +262,15 @@ export function Panel() {
           <Hint>
             WhatsApp pide 512 × 512 px, fondo transparente y menos de 100 KB. Dejá unos 16 px de margen.
           </Hint>
+          {lastExport && (
+            <p
+              data-testid="sticker-size"
+              aria-live="polite"
+              className={cx('m-0 text-[12.5px]', lastExport.ok ? 'text-ok' : 'text-err')}
+            >
+              Última descarga: {lastExport.text}
+            </p>
+          )}
         </Stack>
       </Section>
       <Section title="Insignias listas">

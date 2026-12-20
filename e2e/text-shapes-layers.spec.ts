@@ -70,6 +70,8 @@ test('formas, fondo degradado y capas', async ({ page }) => {
   await expect(p.getByRole('heading', { name: 'Figura seleccionada' })).toBeVisible();
   await p.getByRole('button', { name: 'Color #3ddc97' }).click();
   await expect.poll(async () => (await active(page))?.fill).toBe('#3ddc97');
+  // Los colores que ya usa el diseño quedan a mano.
+  await expect(p.getByRole('button', { name: 'Color del diseño #3ddc97' })).toBeVisible();
   await p.getByRole('slider', { name: 'Opacidad', exact: true }).fill('50');
   await expect.poll(async () => (await active(page))?.opacity).toBe(0.5);
   await p.getByRole('slider', { name: 'Grosor del borde', exact: true }).fill('6');
@@ -82,6 +84,12 @@ test('formas, fondo degradado y capas', async ({ page }) => {
   await p.getByRole('button', { name: 'Degradado Océano' }).click();
   let objs = await objects(page);
   expect(objs[0]).toMatchObject({ erRole: 'bg-gradient', width: 1080, height: 1080, selectable: false });
+  // Ángulo del degradado: se guarda al soltar.
+  const angle = p.getByRole('slider', { name: 'Ángulo del degradado' });
+  await angle.fill('90');
+  await angle.press('ArrowRight');
+  objs = await objects(page);
+  expect(objs[0]?.erData).toMatchObject({ gradient: 'Océano', angle: 105 });
   await page.evaluate(async () => {
     const { editor } = (await import('/src/core/editor.ts' as string)) as EditorModule;
     editor.resize(1280, 720);
@@ -162,5 +170,68 @@ test('formas, fondo degradado y capas', async ({ page }) => {
   await star.getByRole('button', { name: 'Ocultar' }).click();
   await expect(star.getByRole('button', { name: 'Mostrar' })).toBeVisible();
   expect((await objects(page)).find((o) => o.type === 'polygon')?.visible).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test('texto: dos títulos seguidos no quedan encimados', async ({ page }) => {
+  const errors = collectErrors(page);
+  await openApp(page);
+  await openTool(page, 'text');
+  const p = panel(page);
+  await p.getByRole('button', { name: 'Agregar un título' }).click();
+  await expect.poll(async () => (await objects(page)).length).toBe(1);
+  await p.getByRole('button', { name: 'Agregar un título' }).click();
+  await expect.poll(async () => (await objects(page)).length).toBe(2);
+  const [a, b] = await objects(page);
+  expect(Number(b?.left)).toBeGreaterThan(Number(a?.left));
+  expect(Number(b?.top)).toBeGreaterThan(Number(a?.top));
+  // El nuevo queda elegido y dentro del diseño.
+  expect(await active(page)).toMatchObject({ left: b?.left, top: b?.top });
+  expect(Number(b?.top)).toBeLessThan(1080);
+  expect(errors).toEqual([]);
+});
+
+test('capas: arrastrar para reordenar, teclado y capas bloqueadas', async ({ page }) => {
+  const errors = collectErrors(page);
+  await openApp(page);
+  await openTool(page, 'elements');
+  const p = panel(page);
+  for (const name of ['Círculo', 'Estrella', 'Corazón'])
+    await p.getByRole('button', { name, exact: true }).click();
+  await openTool(page, 'layers');
+  const rows = p.getByRole('option');
+  const names = async () => rows.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+  await expect(rows).toHaveCount(3);
+  expect(await names()).toEqual(['Forma: Corazón', 'Forma: Estrella', 'Forma: Círculo']);
+
+  // Arrastrar el círculo (abajo) desde los puntitos hasta arriba de todo.
+  const handle = await rows.nth(2).locator('[data-drag-handle]').boundingBox();
+  const top = await rows.nth(0).boundingBox();
+  if (!handle || !top) throw new Error('sin cajas');
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(handle.x + handle.width / 2, top.y + top.height / 2, { steps: 6 });
+  await page.mouse.move(handle.x + handle.width / 2, top.y + 3, { steps: 3 });
+  await page.mouse.up();
+  await expect.poll(names).toEqual(['Forma: Círculo', 'Forma: Corazón', 'Forma: Estrella']);
+  expect((await objects(page)).map((o) => (o.erData as { shape?: string } | undefined)?.shape)).toEqual([
+    'star',
+    'heart',
+    'circle',
+  ]);
+
+  // Con teclado: Alt + flecha abajo baja la capa enfocada.
+  await rows.nth(0).focus();
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect.poll(names).toEqual(['Forma: Corazón', 'Forma: Círculo', 'Forma: Estrella']);
+
+  // Una capa bloqueada no se mueve ni se borra desde el panel.
+  const star = p.getByRole('option', { name: 'Forma: Estrella' });
+  await star.getByRole('button', { name: 'Bloquear' }).click();
+  await star.click();
+  await expect(p.getByRole('button', { name: 'Eliminar' })).toBeDisabled();
+  await expect(p.getByRole('button', { name: 'Subir' })).toBeDisabled();
+  await expect(star.locator('[data-drag-handle]')).toHaveCount(0);
+  await expect(rows).toHaveCount(3);
   expect(errors).toEqual([]);
 });

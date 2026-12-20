@@ -230,3 +230,29 @@ export function cellRects(layout: CollageLayout, s: CollageSettings, W: number, 
     return { x: x0, y: y0, w, h, r: Math.min(radius, w / 2, h / 2) };
   });
 }
+
+/**
+ * Celda de cada foto al rearmar el collage (photoCells: la celda que tenía cada foto, en orden).
+ * Cada foto conserva su celda si existe en el diseño nuevo; las demás van a las celdas libres en orden.
+ * null: la foto no entra.
+ */
+export function assignCells(photoCells: readonly number[], cellCount: number): (number | null)[] {
+  const out: (number | null)[] = photoCells.map(() => null);
+  const used = new Set<number>();
+  photoCells.forEach((c, i) => {
+    if (Number.isInteger(c) && c >= 0 && c < cellCount && !used.has(c)) {
+      out[i] = c;
+      used.add(c);
+    }
+  });
+  let free = 0;
+  out.forEach((c, i) => {
+    if (c !== null) return;
+    while (free < cellCount && used.has(free)) free++;
+    if (free < cellCount) {
+      out[i] = free;
+      used.add(free);
+    }
+  });
+  return out;
+}

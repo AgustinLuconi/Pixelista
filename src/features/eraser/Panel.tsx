@@ -5,9 +5,12 @@ import { PencilBrush, type FabricImage, type Path } from 'fabric';
 import { editor, isImage } from '@/core/editor';
 import { useUI } from '@/core/store';
 import type { PxObject } from '@/core/types';
+import { UploadAction } from '@/features/uploads/UploadAction';
+import { userMessage } from '@/lib/ai/errors';
 import { services } from '@/services';
 import { cx } from '@/ui/cx';
 import { Button, Hint, Section, Slider, Stack } from '@/ui/kit';
+import { attachBrushCursor, type BrushCursor } from './brushCursor';
 import { buildMask, type StrokeLike } from './mask';
 
 const STROKE = 'rgba(255,79,123,0.55)';
@@ -30,6 +33,7 @@ export function Panel() {
   const [busy, setBusy] = useState(false);
   const strokes = useRef<Stroke[]>([]);
   const brush = useRef<PencilBrush | null>(null);
+  const cursor = useRef<BrushCursor | null>(null);
   const targetRef = useRef(target);
 
   const ours = useCallback(() => {
@@ -46,13 +50,13 @@ export function Panel() {
     setCount(0);
   }, []);
 
-  const undoStroke = () => {
+  const undoStroke = useCallback(() => {
     const p = strokes.current.pop();
     if (!p) return;
     editor.canvas.remove(p);
     editor.canvas.requestRenderAll();
     setCount(strokes.current.length);
-  };
+  }, []);
 
   /** Cambia la imagen sobre la que se marca (las marcas de otra imagen se descartan). */
   const setTarget = useCallback(
@@ -76,8 +80,12 @@ export function Panel() {
     c.freeDrawingBrush = brush.current;
     c.discardActiveObject();
     c.isDrawingMode = true;
+    // Círculo del tamaño del pincel que sigue al puntero.
+    cursor.current = attachBrushCursor(c, settings.size, STROKE);
     c.requestRenderAll();
     return () => {
+      cursor.current?.destroy();
+      cursor.current = null;
       if (c.freeDrawingBrush === brush.current) c.isDrawingMode = false;
       c.requestRenderAll();
     };
@@ -86,7 +94,22 @@ export function Panel() {
   // El ancho del trazo sigue al zoom para que en pantalla mida siempre lo mismo.
   useEffect(() => {
     if (brush.current) brush.current.width = Math.max(1, size / (zoom || 1));
+    cursor.current?.setSize(size);
   }, [size, zoom, target]);
+
+  // Con marcas sin aplicar, Ctrl+Z quita la última marca (en vez de deshacer el último cambio del diseño).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'z') return;
+      if (!strokes.current.length || (e.target as HTMLElement | null)?.closest?.('input,textarea,select'))
+        return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      undoStroke();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [undoStroke]);
 
   // Trazos del pincel: fuera del diseño y del historial.
   useEffect(() => {
@@ -151,11 +174,7 @@ export function Panel() {
       editor.toast('Listo, se borró lo marcado', 'ok');
     } catch (e) {
       console.error(e);
-      const msg = e instanceof Error ? e.message : '';
-      editor.toast(
-        msg.startsWith('No hay') ? msg : 'No se pudo borrar. Probá con una marca más chica.',
-        'err',
-      );
+      editor.toast(userMessage(e, 'No se pudo borrar. Probá con una marca más chica.'), 'err');
     } finally {
       b.done();
       job.running = false;
@@ -194,6 +213,11 @@ export function Panel() {
               : 'Seleccioná una imagen del diseño para empezar.'}
           </span>
         </div>
+        {!img && (
+          <div className="mt-2 grid gap-2 text-center text-muted">
+            <UploadAction />
+          </div>
+        )}
       </Section>
       <Section title="Pincel">
         <Slider
@@ -233,8 +257,8 @@ export function Panel() {
             Cubrí todo el objeto y un poquito del borde. Si queda algo, marcalo de nuevo y volvé a borrar.
           </Hint>
           <Hint>
-            Funciona mejor sobre fondos con textura o lisos: pasto, cielo, pared, arena, agua. Podés deshacer
-            con Ctrl+Z.
+            Funciona mejor sobre fondos con textura o lisos: pasto, cielo, pared, arena, agua. Ctrl+Z quita la
+            última marca; después de borrar, deshace el borrado.
           </Hint>
           <Button block disabled={!img} onClick={chooseOther}>
             Elegir otra imagen

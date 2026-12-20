@@ -4,6 +4,7 @@ import {
   boxBlur,
   boxMean,
   decodeBase64,
+  downloadLabel,
   fitSize,
   friendlyMessage,
   grayToAlphaInPlace,
@@ -167,5 +168,14 @@ describe('conversiones', () => {
     expect(friendlyMessage('HTTP 404')).toMatch(/cargar el modelo/);
     expect(friendlyMessage('WebAssembly.instantiate failed')).toMatch(/WebAssembly/);
     expect(friendlyMessage('otra cosa')).toBe('No se pudo quitar el fondo.');
+    expect(friendlyMessage('Failed to fetch', { offline: true })).toMatch(/sin conexión/);
+    expect(friendlyMessage('WebAssembly', { offline: true })).toMatch(/WebAssembly/);
+  });
+  it('texto de la descarga del modelo: avance y aviso de que es solo la primera vez', () => {
+    const t = downloadLabel(1.25 * 1048576, 4_574_861);
+    expect(t).toBe(
+      'Descargando el modelo de IA: 1,3 de 4,4 MB. Es solo la primera vez; después va más rápido.',
+    );
+    expect(downloadLabel(5 * 1048576, 4 * 1048576)).toMatch(/^Descargando el modelo de IA: 5,0 MB\./);
   });
 });

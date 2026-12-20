@@ -120,3 +120,22 @@ export function previewInner(def: ShapeDef): string {
 export function designScale(width: number, height: number): number {
   return Math.min(6000, Math.max(200, Math.sqrt(width * height)));
 }
+
+/**
+ * Lugar para un objeto nuevo: el pedido, o corrido en diagonal si ya hay otro justo ahí
+ * (así agregar dos veces el mismo título no deja uno tapando al otro).
+ */
+export function cascadeSpot(
+  base: { left: number; top: number },
+  taken: readonly { left: number; top: number }[],
+  step: number,
+  maxSteps = 8,
+): { left: number; top: number } {
+  const near = (a: { left: number; top: number }, b: { left: number; top: number }) =>
+    Math.abs(a.left - b.left) < 1 && Math.abs(a.top - b.top) < 1;
+  for (let k = 0; k <= maxSteps; k++) {
+    const spot = { left: base.left + k * step, top: base.top + k * step };
+    if (!taken.some((t) => near(t, spot))) return spot;
+  }
+  return base;
+}

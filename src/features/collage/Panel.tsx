@@ -1,22 +1,25 @@
 // Herramienta "Collage": cuadrículas de 2 a 9 fotos que ocupan todo el diseño.
-import { useCallback, useEffect, useReducer, useState } from 'react';
+import { useCallback, useReducer, useState } from 'react';
 import * as fabric from 'fabric';
 import { editor } from '@/core/editor';
 import { useDocRev, useEditorEvent, useSelection } from '@/core/hooks';
 import { useUI } from '@/core/store';
 import { PhotoControls } from '@/features/templates/PhotoControls';
 import { useScrollIntoViewOnShow } from '@/features/templates/useScrollOnShow';
-import { photoOf, pickImageFor } from '@/lib/photofit';
-import { Chips, ColorField, FileButton, Hint, Section, Slider, Stack } from '@/ui/kit';
+import { photoOf } from '@/lib/photofit';
+import { cx } from '@/ui/cx';
+import { Chips, ColorField, Empty, FileButton, Hint, Section, Slider, Stack } from '@/ui/kit';
 import {
   addPhotos,
   cellColor,
+  cellOfSelection,
   cellsOf,
   chooseLayout,
   isCell,
   readState,
   resizeCollage,
   setCellColor,
+  swapCells,
   updateSettings,
 } from './collage';
 import {
@@ -87,22 +90,10 @@ export function Panel() {
   const st = readState();
   const cell = isCell(sel) ? sel : null;
   const cellRef = useScrollIntoViewOnShow(!!cell);
+  // Celda de la foto (o celda) elegida, para cambiarla de lugar con otra.
+  const source = cellOfSelection(sel);
+  const others = source ? cellsOf().filter((c) => c !== source) : [];
 
-  // Tocar una celda vacía con la herramienta abierta abre el selector de fotos.
-  useEffect(() => {
-    if (!editor.mounted) return;
-    const c = editor.canvas;
-    const onUp = (e: { target?: fabric.FabricObject; e: Event }) => {
-      const t = e.target;
-      if (!isCell(t) || photoOf(t)) return;
-      if ('button' in e.e && (e.e as MouseEvent).button > 0) return;
-      pickImageFor(t);
-    };
-    c.on('mouse:up', onUp);
-    return () => {
-      c.off('mouse:up', onUp);
-    };
-  }, []);
   useEditorEvent(
     'selection',
     useCallback(() => force(), []),
@@ -130,6 +121,41 @@ export function Panel() {
         </div>
       )}
       <PhotoControls />
+      {source && photoOf(source) && others.length > 0 && (
+        <Section title="Cambiar de lugar">
+          <Stack>
+            <Hint>Elegí con qué celda intercambiar esta foto (las punteadas están vacías).</Hint>
+            <div className="grid grid-cols-5 gap-1.5">
+              {others.map((c) => {
+                const n = Number(c.erData.index) + 1;
+                return (
+                  <button
+                    key={c.id ?? n}
+                    type="button"
+                    title={`Intercambiar con la celda ${n}`}
+                    aria-label={`Intercambiar con la celda ${n}`}
+                    onClick={() => swapCells(source, c)}
+                    className={cx(
+                      'min-h-[38px] min-w-0 rounded-lg border border-line bg-panel2 text-[13px] font-semibold tabular-nums hover:border-accent',
+                      !photoOf(c) && 'border-dashed text-muted',
+                    )}
+                  >
+                    {n}
+                    {!photoOf(c) && <span className="sr-only"> (vacía)</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </Stack>
+        </Section>
+      )}
+      {!st && (
+        <Section>
+          <Empty>
+            Elegí un diseño para armar el collage sobre todo el lienzo, o subí tus fotos y se arma solo.
+          </Empty>
+        </Section>
+      )}
       <Section title="Diseños">
         <Stack>
           <Chips label="Cantidad de fotos" options={COUNT_FILTERS} value={filter} onChange={setFilter} />
@@ -213,7 +239,6 @@ export function Panel() {
           />
         </div>
       </Section>
-      {!st && <Hint>Elegí un diseño para armar el collage sobre todo el lienzo.</Hint>}
     </>
   );
 }

@@ -147,3 +147,48 @@ export function followDesignSize(): void {
     if (s.width !== prev.width || s.height !== prev.height) fitGradientToDesign();
   });
 }
+
+/** Ángulo actual del degradado de fondo (el guardado o el de su definición). */
+export function gradientAngle(g: PxObject, fallback = 180): number {
+  const a = g.erData?.angle;
+  return typeof a === 'number' ? a : fallback;
+}
+
+/** Cambia el ángulo del degradado de fondo. save: guarda el paso (al soltar el deslizador). */
+export function setGradientAngle(angle: number, save = false): void {
+  const g = findGradient();
+  if (!g || !(g.fill instanceof fabric.Gradient)) return;
+  const old = g.fill as fabric.Gradient<'linear'>;
+  g.set(
+    'fill',
+    new fabric.Gradient({
+      type: 'linear',
+      gradientUnits: 'percentage',
+      coords: gradientCoords(angle),
+      colorStops: old.colorStops.map((s) => ({ ...s })),
+    }),
+  );
+  g.erData = { ...(g.erData ?? {}), angle };
+  g.dirty = true;
+  editor.canvas.requestRenderAll();
+  if (save) editor.commit();
+}
+
+/** Colores que ya usa el diseño (rellenos, bordes, degradados y fondo), para la paleta del documento. */
+export function designColors(): unknown[] {
+  if (!editor.mounted) return [];
+  const out: unknown[] = [editor.background];
+  const paint = (p: unknown) => {
+    if (p instanceof fabric.Gradient) p.colorStops.forEach((s) => out.push(s.color));
+    else out.push(p);
+  };
+  const walk = (list: FabricObject[]) =>
+    list.forEach((o) => {
+      if (o instanceof fabric.Group) return walk(o.getObjects());
+      if (o.type === 'image') return;
+      paint(o.fill);
+      if (o.stroke && o.strokeWidth > 0) paint(o.stroke);
+    });
+  walk(editor.canvas.getObjects());
+  return out;
+}

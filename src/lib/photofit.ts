@@ -400,10 +400,19 @@ export function installFrameHooks(): void {
     });
   });
 
-  // Doble clic en un marco vacío: abre el selector de fotos.
+  // Celda de collage vacía: un toque (con cualquier herramienta abierta) abre el selector de fotos,
+  // como dice el texto de ayuda. Arrastrar o hacer una selección no cuenta.
+  c.on('mouse:up', (e) => {
+    const t = e.target;
+    if (!e.isClick || c.isDrawingMode || !opensOnTap(t) || photoOf(t)) return;
+    if ('button' in e.e && (e.e as MouseEvent).button > 0) return;
+    pickImageFor(t);
+  });
+
+  // Doble clic en un marco vacío: abre el selector de fotos (las celdas ya lo abren con un toque).
   c.on('mouse:dblclick', (e) => {
     const t = e.target;
-    if (isFrame(t) && !photoOf(t)) pickImageFor(t);
+    if (isFrame(t) && !opensOnTap(t) && !photoOf(t)) pickImageFor(t);
   });
 
   // Texto de ayuda sobre los marcos vacíos (se dibuja encima, no se guarda ni se exporta).
@@ -420,6 +429,10 @@ export function installFrameHooks(): void {
     ctx.restore();
   });
 }
+
+/** Marcos que se llenan con un solo toque (las celdas del collage; los huecos de plantilla, con doble). */
+export const opensOnTap = (o: FabricObject | null | undefined): o is Frame =>
+  isFrame(o) && o.erRole === 'collage-cell';
 
 const sameGeo = (a: FrameGeo, b: FrameGeo) =>
   Math.abs(a.x - b.x) < 0.01 &&

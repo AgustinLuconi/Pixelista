@@ -293,3 +293,80 @@ test('después de recargar, el ajuste del borde vuelve a calcular la máscara', 
   expect(await alphaAt(page, 10, 10)).toBeLessThan(40);
   expect(errors).toEqual([]);
 });
+
+test('los retoques con pincel quedan guardados: sobreviven a recargar y a recalcular el borde', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== 'escritorio', 'Alcanza con probarlo una vez');
+  const errors = collectErrors(page);
+  await openApp(page);
+  test.skip(!(await hasDevEditor(page)), 'Necesita el servidor de desarrollo');
+  await addPhoto(page);
+  await openTool(page, 'bg-remove');
+  const panel = page.locator('aside[data-panel="bg-remove"]');
+  await panel.getByRole('button', { name: 'Quitar fondo' }).click();
+  await expect(panel.locator('[data-bg-cut]')).toBeVisible({ timeout: 60_000 });
+  await idle(page, panel);
+  expect(await alphaAt(page, 400, 150)).toBeGreaterThan(200); // cabeza: sujeto
+
+  // Pincel "Borrar" sobre la cabeza
+  await panel.getByRole('button', { name: 'Borrar' }).click();
+  await panel.getByRole('button', { name: 'Usar pincel' }).click();
+  await expect(panel.getByRole('button', { name: 'Terminar retoque' })).toBeVisible();
+  const geo = await page.evaluate(async () => {
+    const { editor } = (await import('/src/core/editor.ts' as string)) as EditorModule;
+    const r = editor.canvas.upperCanvasEl.getBoundingClientRect();
+    const img = editor.canvas.getObjects()[0]!;
+    return { x: r.x, y: r.y, zoom: editor.zoom, left: img.left, top: img.top };
+  });
+  const P = (x: number, y: number): [number, number] => [
+    geo.x + (geo.left + x) * geo.zoom,
+    geo.y + (geo.top + y) * geo.zoom,
+  ];
+  await page.mouse.move(...P(360, 150));
+  await page.mouse.down();
+  for (let i = 0; i <= 10; i++) await page.mouse.move(...P(360 + i * 8, 150));
+  await page.mouse.up();
+  await idle(page, panel);
+  expect(await alphaAt(page, 400, 150)).toBeLessThan(30);
+  // El trazo queda en erData, relativo a la foto
+  const strokes = await page.evaluate(async () => {
+    const { editor } = (await import('/src/core/editor.ts' as string)) as EditorModule;
+    const o = editor.canvas.getObjects().find((o) => o.type === 'image' && o.erRole !== 'bg-remove-fill');
+    return (o?.erData?.strokes ?? []) as { mode: string; p: number[] }[];
+  });
+  expect(strokes).toHaveLength(1);
+  expect(strokes[0]!.mode).toBe('erase');
+  await panel.getByRole('button', { name: 'Terminar retoque' }).click();
+
+  // Recargar: el diseño guardado tiene el trazo
+  await page.waitForTimeout(1500); // autoguardado
+  await page.reload();
+  await expect(page.locator('#paper canvas').first()).toBeVisible();
+  await openTool(page, 'bg-remove');
+  await selectPhoto(page);
+  await expect(panel.locator('[data-bg-cut]')).toBeVisible();
+  expect(await alphaAt(page, 400, 150)).toBeLessThan(30);
+
+  // Ajustar el borde vuelve a correr el modelo (no hay caché después de recargar) y aplica el trazo guardado
+  await panel.getByRole('slider', { name: 'Ajustar borde' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await idle(page, panel);
+  const after = await page.evaluate(async () => {
+    const { editor } = (await import('/src/core/editor.ts' as string)) as EditorModule;
+    const o = editor.canvas.getObjects().find((o) => o.type === 'image' && o.erRole !== 'bg-remove-fill');
+    return o?.erData as { refine?: unknown; strokes?: unknown[] };
+  });
+  expect(after.refine).toMatchObject({ expand: 1 });
+  expect(after.strokes).toHaveLength(1);
+  expect(await alphaAt(page, 400, 150)).toBeLessThan(30); // la cabeza sigue borrada
+  expect(await alphaAt(page, 400, 320)).toBeGreaterThan(200); // el torso sigue
+  expect(await alphaAt(page, 10, 10)).toBeLessThan(40); // el fondo sigue quitado
+
+  // Deshacer el ajuste del borde no devuelve la cabeza (el trazo es anterior)
+  await page.evaluate(async () =>
+    ((await import('/src/core/editor.ts' as string)) as EditorModule).editor.undo(),
+  );
+  await expect.poll(() => alphaAt(page, 400, 150)).toBeLessThan(30);
+  expect(errors).toEqual([]);
+});

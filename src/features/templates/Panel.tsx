@@ -1,5 +1,5 @@
 // Herramienta "Diseños": plantillas originales, tamaños listos y marcos para fotos.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { editor } from '@/core/editor';
 import { useSelection } from '@/core/hooks';
 import { SIZE_PRESETS } from '@/core/presets';
@@ -16,34 +16,13 @@ import {
 } from './library';
 import { PhotoControls } from './PhotoControls';
 import { useScrollIntoViewOnShow } from './useScrollOnShow';
-import { addFrame, applyTemplate, cachedThumb, renderThumb } from './templates';
+import { addFrame, applyTemplate, cachedThumb, renderThumb, startBlank } from './templates';
 
 type Cat = 'all' | CategoryId;
 /** Categoría elegida (sobrevive al cambiar de herramienta). */
 let lastCat: Cat = 'all';
 
 const SIZES: readonly SizeDef[] = [...SIZE_PRESETS, ...EXTRA_SIZES];
-
-function askApply(tpl: TemplateDef) {
-  if (!editor.canvas.getObjects().length) return void applyTemplate(tpl);
-  uiActions.dialog(
-    '¿Reemplazar el diseño?',
-    <Hint>
-      La plantilla reemplaza lo que tenés en el lienzo. Si te arrepentís, podés deshacer con Ctrl+Z.
-    </Hint>,
-    [
-      { label: 'Cancelar', onClick: (close) => close() },
-      {
-        label: 'Usar plantilla',
-        primary: true,
-        onClick: (close) => {
-          close();
-          void applyTemplate(tpl);
-        },
-      },
-    ],
-  );
-}
 
 function askSize(p: SizeDef) {
   if (!editor.canvas.getObjects().length) {
@@ -54,7 +33,8 @@ function askSize(p: SizeDef) {
   uiActions.dialog(
     p.name,
     <Hint>
-      {p.w} × {p.h} px. ¿Querés empezar un diseño en blanco o adaptar el que tenés?
+      {p.w} × {p.h} px. ¿Querés empezar un diseño en blanco o adaptar el que tenés? Las dos opciones se pueden
+      deshacer.
     </Hint>,
     [
       { label: 'Cancelar', onClick: (close) => close() },
@@ -70,66 +50,85 @@ function askSize(p: SizeDef) {
         primary: true,
         onClick: (close) => {
           close();
-          editor.newDesign(p.w, p.h, '#ffffff');
+          startBlank(p.w, p.h);
         },
       },
     ],
   );
 }
 
-function TemplateTile({ tpl, thumb }: { tpl: TemplateDef; thumb: string | undefined }) {
+/** Miniatura de una plantilla: se dibuja recién cuando el mosaico está por aparecer en pantalla. */
+function useLazyThumb(tpl: TemplateDef) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const [thumb, setThumb] = useState(() => cachedThumb(tpl.id));
+  useEffect(() => {
+    if (thumb) return;
+    let alive = true;
+    const load = () =>
+      renderThumb(tpl).then(
+        (url) => alive && setThumb(url),
+        (e: unknown) => console.error(e),
+      );
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      void load();
+      return () => {
+        alive = false;
+      };
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          io.disconnect();
+          void load();
+        }
+      },
+      // Dentro del panel que se desplaza, se adelantan las que están por aparecer.
+      { root: el.closest('.overflow-y-auto'), rootMargin: '240px 0px' },
+    );
+    io.observe(el);
+    return () => {
+      alive = false;
+      io.disconnect();
+    };
+  }, [tpl, thumb]);
+  return { ref, thumb };
+}
+
+function TemplateTile({ tpl }: { tpl: TemplateDef }) {
+  const { ref, thumb } = useLazyThumb(tpl);
   return (
     <button
+      ref={ref}
       type="button"
       title={`Usar plantilla: ${tpl.name}`}
       data-id={tpl.id}
-      onClick={() => askApply(tpl)}
-      className="group grid gap-1.5 text-left"
+      onClick={() => void applyTemplate(tpl)}
+      className="group grid min-w-0 gap-1.5 text-left"
     >
       <span className="grid aspect-[4/3] place-items-center overflow-hidden rounded-[10px] border border-line bg-panel2 group-hover:border-accent group-focus-visible:border-accent">
         {thumb ? (
           <img
             src={thumb}
             alt=""
+            decoding="async"
             className="block max-h-full max-w-full object-contain shadow-[0_2px_8px_rgba(0,0,0,.35)]"
           />
         ) : (
           <i data-wait="" className="size-5 animate-spin rounded-full border-2 border-line border-t-accent" />
         )}
       </span>
-      <span className="text-xs font-semibold text-muted">{tpl.name}</span>
+      <span className="truncate text-xs font-semibold text-muted">{tpl.name}</span>
     </button>
   );
 }
 
-/** Galería que dibuja las miniaturas que faltan de a una, sin trabar la interfaz. */
 function Gallery({ cat }: { cat: Cat }) {
   const list = TEMPLATES.filter((t) => cat === 'all' || t.cat === cat);
-  const [, setRev] = useState(0);
-  useEffect(() => {
-    let alive = true;
-    void (async () => {
-      for (const t of TEMPLATES.filter((x) => cat === 'all' || x.cat === cat)) {
-        if (!alive) return;
-        if (cachedThumb(t.id)) continue;
-        try {
-          await renderThumb(t);
-        } catch (e) {
-          console.error(e);
-          continue;
-        }
-        if (alive) setRev((r) => r + 1);
-        await new Promise((r) => requestAnimationFrame(r));
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [cat]);
   return (
     <div className="grid grid-cols-2 items-start gap-2.5">
       {list.map((t) => (
-        <TemplateTile key={t.id} tpl={t} thumb={cachedThumb(t.id)} />
+        <TemplateTile key={t.id} tpl={t} />
       ))}
     </div>
   );

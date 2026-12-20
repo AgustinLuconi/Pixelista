@@ -215,6 +215,23 @@ export function pushState(img: Img, st: FilterState, { commit = false, crop = fa
   if (commit) editor.commit();
 }
 
+/**
+ * Muestra la foto sin filtros (para comparar) sin tocar img.filters: el diseño guardado y el historial
+ * no cambian aunque se guarden mientras tanto. Devuelve la función que vuelve a mostrar los filtros.
+ */
+export function showOriginal(img: FabricImage): () => void {
+  const filtered = img._element;
+  img._element = img._originalElement;
+  img.set('dirty', true);
+  img.canvas?.requestRenderAll();
+  return () => {
+    // si mientras tanto se volvieron a aplicar filtros, ya está bien
+    if (img._element === img._originalElement) img._element = filtered;
+    img.set('dirty', true);
+    img.canvas?.requestRenderAll();
+  };
+}
+
 /** Aplica filtro, intensidad y ajustes a todas las imágenes del diseño (cada una conserva su recorte). */
 export function applyToAll(st: FilterState): number {
   const imgs = editor.canvas.getObjects().filter(isImage);

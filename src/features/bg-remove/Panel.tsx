@@ -6,7 +6,11 @@ import * as fabric from 'fabric';
 import type { Path } from 'fabric';
 import { editor } from '@/core/editor';
 import { useActiveImage } from '@/core/hooks';
+import { useUI } from '@/core/store';
 import type { PxObject } from '@/core/types';
+import { attachBrushCursor } from '@/features/eraser/brushCursor';
+import { UploadAction } from '@/features/uploads/UploadAction';
+import { userMessage } from '@/lib/ai/errors';
 import { services } from '@/services';
 import { Button, Chips, ColorField, Empty, Hint, Section, Slider, Stack } from '@/ui/kit';
 import { useSynced } from '@/ui/useSynced';
@@ -22,6 +26,7 @@ import {
   recompose,
   refreshFill,
   restoreOriginal,
+  strokeFromPath,
   type BrushMode,
   type Img,
 } from './engine';
@@ -37,31 +42,48 @@ const FILL_MODES = [
   ['blur', 'Desenfocado'],
 ] as const;
 
-/** Preferencias del pincel (sobreviven al cambiar de herramienta). */
+/** Preferencias del pincel (sobreviven al cambiar de herramienta). size: píxeles de pantalla. */
 const brushPrefs: { mode: BrushMode; size: number } = { mode: 'restore', size: 40 };
 /** Cantidad de acciones en curso o en cola (compartido entre montajes del panel). */
 const useQueue = create<{ pending: number }>(() => ({ pending: 0 }));
 let chain: Promise<unknown> = Promise.resolve();
 
 /** Encola una acción: corren de a una y en orden (deslizadores y trazos rápidos no se pierden). */
-function run(fn: () => Promise<unknown>, fallback: string): void {
+function run(fn: () => Promise<unknown>, fallback: string): Promise<unknown> {
   useQueue.setState((s) => ({ pending: s.pending + 1 }));
   chain = chain
     .then(fn)
     .catch((e: unknown) => {
       console.error(e);
-      editor.toast((e as Error | null)?.message || fallback, 'err');
+      editor.toast(userMessage(e, fallback), 'err');
     })
     .finally(() => useQueue.setState((s) => ({ pending: s.pending - 1 })));
+  return chain;
 }
 
-const tokens = { refine: 0, fill: 0 };
-/** Encola un recálculo y lo saltea si mientras tanto se pidió otro igual. */
-function latest(img: Img, kind: keyof typeof tokens, fn: (img: Img) => Promise<void>): void {
-  const t = ++tokens[kind];
+/**
+ * Corre fn sobre el recorte `key` cuando le toque en la cola. Se busca la imagen recién ahí: si mientras
+ * tanto se deshizo algo, el objeto de Fabric ya es otro (o el recorte ya no existe y no se hace nada).
+ */
+const onCut = (key: string, fn: (img: Img) => Promise<void>, fallback: string) =>
   run(async () => {
-    if (t === tokens[kind]) await fn(img);
-  }, 'No se pudo aplicar el ajuste');
+    const img = findByKey(key);
+    if (img) await fn(img);
+  }, fallback);
+
+const tokens = new Map<string, number>();
+/** Encola un recálculo y lo saltea si mientras tanto se pidió otro igual para el mismo recorte. */
+function latest(key: string, kind: 'refine' | 'fill', fn: (img: Img) => Promise<void>): void {
+  const id = `${kind}:${key}`;
+  const t = (tokens.get(id) ?? 0) + 1;
+  tokens.set(id, t);
+  void onCut(
+    key,
+    async (img) => {
+      if (t === tokens.get(id)) await fn(img);
+    },
+    'No se pudo aplicar el ajuste',
+  );
 }
 
 /** Deslizador que muestra el valor mientras se arrastra y aplica el ajuste al soltar. */
@@ -101,12 +123,14 @@ function EdgeSlider({
 
 export function Panel() {
   const active = useActiveImage();
+  const zoom = useUI((s) => s.zoom);
   const working = useQueue((s) => s.pending > 0);
   /** Clave del recorte que se está retocando con el pincel (null = pincel apagado). */
   const [brushKey, setBrushKey] = useState<string | null>(null);
   const [brushMode, setBrushMode] = useState<BrushMode>(brushPrefs.mode);
   const [brushSize, setBrushSize] = useState(brushPrefs.size);
   const modeRef = useRef(brushMode);
+  const cursorRef = useRef<ReturnType<typeof attachBrushCursor> | null>(null);
 
   const target: Img | null = active ?? (brushKey ? findByKey(brushKey) : null);
   const data = bgData(target);
@@ -116,28 +140,49 @@ export function Panel() {
     if (!brushKey) return;
     const cv = editor.canvas;
     cv.discardActiveObject();
-    cv.freeDrawingBrush = new fabric.PencilBrush(cv);
-    cv.freeDrawingBrush.width = brushPrefs.size;
-    cv.freeDrawingBrush.color = brushColor(modeRef.current);
+    const brush = new fabric.PencilBrush(cv);
+    brush.width = brushPrefs.size / (editor.zoom || 1);
+    brush.color = brushColor(modeRef.current);
+    cv.freeDrawingBrush = brush;
     cv.isDrawingMode = true;
+    const cursor = attachBrushCursor(cv, brushPrefs.size, brushColor(modeRef.current));
+    cursorRef.current = cursor;
     const onBefore = (e: { path: Path }) => {
-      (e.path as Path & PxObject).excludeFromHistory = true;
+      const p = e.path as Path & PxObject;
+      // Marca temporal: se ve hasta que se aplica, pero no entra en el diseño ni en el historial.
+      p.excludeFromHistory = true;
+      p.set({ excludeFromExport: true, selectable: false, evented: false });
     };
     const onPath = (e: { path: Path }) => {
       const path = e.path;
-      cv.remove(path);
+      if (cv.freeDrawingBrush !== brush) return;
       const img = findByKey(brushKey);
-      if (!img) return setBrushKey(null);
-      void run(() => addStroke(img, path, modeRef.current), 'No se pudo aplicar el pincel');
+      const stroke = img ? strokeFromPath(img, path, modeRef.current) : null;
+      if (!img || !stroke) {
+        cv.remove(path);
+        if (!img) setBrushKey(null);
+        return;
+      }
+      void onCut(brushKey, (cur) => addStroke(cur, stroke), 'No se pudo aplicar el pincel').finally(() => {
+        cv.remove(path);
+        cv.requestRenderAll();
+      });
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setBrushKey(null);
     };
     const offBefore = cv.on('before:path:created', onBefore);
     const offPath = cv.on('path:created', onPath);
+    window.addEventListener('keydown', onKey);
     cv.requestRenderAll();
     editor.bumpSelection();
     return () => {
       offBefore();
       offPath();
-      cv.isDrawingMode = false;
+      window.removeEventListener('keydown', onKey);
+      cursor.destroy();
+      cursorRef.current = null;
+      if (cv.freeDrawingBrush === brush) cv.isDrawingMode = false;
       const img = findByKey(brushKey);
       if (img) cv.setActiveObject(img);
       cv.requestRenderAll();
@@ -145,15 +190,18 @@ export function Panel() {
     };
   }, [brushKey]);
 
+  // El tamaño es en píxeles de pantalla: el ancho del trazo sigue al zoom.
   useEffect(() => {
     modeRef.current = brushMode;
     brushPrefs.mode = brushMode;
     brushPrefs.size = brushSize;
     const br = editor.canvas.freeDrawingBrush;
     if (!brushKey || !br) return;
-    br.width = brushSize;
+    br.width = brushSize / (zoom || 1);
     br.color = brushColor(brushMode);
-  }, [brushKey, brushMode, brushSize]);
+    cursorRef.current?.setSize(brushSize);
+    cursorRef.current?.setColor(brushColor(brushMode));
+  }, [brushKey, brushMode, brushSize, zoom]);
 
   // Si el recorte deja de existir (deshacer, borrar la imagen), se apaga el pincel.
   if (brushKey && !findByKey(brushKey)) setBrushKey(null);
@@ -169,29 +217,33 @@ export function Panel() {
   const doRestore = () => {
     if (!target || !data) return;
     setBrushKey(null);
-    void run(async () => {
-      await restoreOriginal(target);
-      editor.toast('Imagen original restaurada', 'ok');
-    }, 'No se pudo restaurar la imagen');
+    void onCut(
+      data.bgKey,
+      async (img) => {
+        await restoreOriginal(img);
+        editor.toast('Imagen original restaurada', 'ok');
+      },
+      'No se pudo restaurar la imagen',
+    );
   };
 
   // Los ajustes se guardan al instante y el cálculo se encola; si llegan varios seguidos, solo corre el último.
   const refine = (patch: Partial<Refine>) => {
     if (!target || !data) return;
     patchRefine(target, patch);
-    latest(target, 'refine', recompose);
+    latest(data.bgKey, 'refine', recompose);
   };
   const fill = (patch: Partial<Fill>) => {
     if (!target || !data) return;
     patchFill(target, patch);
-    latest(target, 'fill', refreshFill);
+    latest(data.bgKey, 'fill', refreshFill);
   };
 
   return (
     <div aria-busy={working} data-bg-cut={data ? '' : undefined}>
       <Section>
         {!target ? (
-          <Empty>Seleccioná una foto del diseño para quitarle el fondo.</Empty>
+          <Empty action={<UploadAction />}>Seleccioná una foto del diseño para quitarle el fondo.</Empty>
         ) : (
           <Stack>
             {!data && (
@@ -264,7 +316,14 @@ export function Panel() {
                 value={brushMode}
                 onChange={setBrushMode}
               />
-              <Slider label="Tamaño del pincel" min={5} max={150} value={brushSize} onChange={setBrushSize} />
+              <Slider
+                label="Tamaño del pincel"
+                min={5}
+                max={150}
+                value={brushSize}
+                format={(v) => `${v} px`}
+                onChange={setBrushSize}
+              />
               <Button
                 block
                 icon="brush"
@@ -275,7 +334,8 @@ export function Panel() {
               </Button>
               <Hint>
                 Pintá sobre la foto: “Recuperar” devuelve partes que se borraron y “Borrar” quita restos de
-                fondo.
+                fondo. Cada trazo se puede deshacer con Ctrl+Z y queda guardado con el diseño.
+                {brushKey ? ' Esc termina el retoque.' : ''}
               </Hint>
             </Stack>
           </Section>

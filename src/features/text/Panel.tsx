@@ -1,5 +1,5 @@
 // Herramienta "Texto": agregar títulos y párrafos, estilos listos y controles del texto seleccionado.
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import * as fabric from 'fabric';
 import { editor } from '@/core/editor';
 import { useDocRev, useSelection } from '@/core/hooks';
@@ -7,6 +7,7 @@ import { cx } from '@/ui/cx';
 import { Chips, ColorField, Field, Grid, Hint, Section, Slider, Stack, TextField } from '@/ui/kit';
 import { useSynced } from '@/ui/useSynced';
 import { toHex } from '../elements/color';
+import { DocumentSwatches } from '../elements/DocColors';
 import { designScale } from '../elements/shapes';
 import { FONTS, FONT_FALLBACK, baseFamily, ensureFont } from './fonts';
 import {
@@ -142,6 +143,11 @@ function TextControls({ targets }: { targets: TextObj[] }) {
     editor.bumpSelection();
   };
 
+  // Mientras carga la fuente elegida, el selector ya la muestra (el texto cambia cuando llega, bien medido).
+  const [pending, setPending] = useState<{ obj: TextObj; font: string } | null>(null);
+  const pendingFont = pending?.obj === o ? pending.font : null;
+  const shownFamily = pendingFont ?? family;
+
   const fontOptions: string[] = FONTS.includes(family as (typeof FONTS)[number])
     ? [...FONTS]
     : [...FONTS, family];
@@ -162,10 +168,14 @@ function TextControls({ targets }: { targets: TextObj[] }) {
         <select
           aria-label="Fuente"
           className="min-h-[38px] w-full rounded-lg border border-line bg-panel2 px-2.5 py-2 text-base"
-          value={family}
-          style={{ fontFamily: `"${family}"${FONT_FALLBACK}` }}
+          value={shownFamily}
+          style={{ fontFamily: `"${shownFamily}"${FONT_FALLBACK}` }}
           onChange={(e) => {
-            void applyFont(targets.slice(), e.target.value).then(() => {
+            const f = e.target.value;
+            setPending({ obj: o, font: f });
+            void applyFont(targets.slice(), f).then((applied) => {
+              if (!applied) return;
+              setPending(null);
               editor.commit();
               editor.bumpSelection();
             });
@@ -178,6 +188,11 @@ function TextControls({ targets }: { targets: TextObj[] }) {
           ))}
         </select>
       </Field>
+      {pendingFont && pendingFont !== family && (
+        <p className="m-0 -mt-1.5 text-xs text-muted" aria-live="polite">
+          Cargando la fuente {pendingFont}…
+        </p>
+      )}
       <Slider
         label="Tamaño"
         min={6}
@@ -239,6 +254,15 @@ function TextControls({ targets }: { targets: TextObj[] }) {
           </div>
         </Group>
       </Grid>
+      <DocumentSwatches
+        current={color}
+        max={6}
+        onPick={(c) => {
+          setColor(c);
+          set({ fill: c }, true);
+          editor.bumpSelection();
+        }}
+      />
       <Group label="Alineación">
         <Chips<Align>
           label="Alineación"
@@ -465,8 +489,8 @@ export function Panel() {
         <TextControls targets={targets} />
       ) : (
         <Hint>
-          Seleccioná un texto del diseño para cambiar su fuente, color, contorno y más. Doble clic sobre el
-          texto para escribir.
+          Seleccioná un texto del diseño para cambiar su fuente, color, contorno y más. Para escribir, hacé
+          doble clic sobre el texto (en el celular, tocalo y volvé a tocarlo).
         </Hint>
       )}
     </Section>
