@@ -77,6 +77,7 @@ export const SHORTCUT_HELP: readonly (readonly [string, string])[] = [
   ['Supr', 'Borrar lo seleccionado'],
   ['Flechas (con Shift, de a 10 px)', 'Mover lo seleccionado'],
   ['Esc', 'Quitar la selección'],
+  ['Alt mientras movés', 'Mover sin imán (sin pegarse al centro ni a los bordes)'],
   [`${MOD} + rueda del mouse  ·  pellizcar`, 'Acercar o alejar'],
   [`${MOD} + 0`, 'Ajustar a la pantalla'],
   [`${MOD} + 1`, 'Tamaño real (100 %)'],

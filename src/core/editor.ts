@@ -4,6 +4,7 @@ import * as fabric from 'fabric';
 import type { FabricImage, FabricObject, TFiller } from 'fabric';
 import { History } from './history';
 import { adaptBox } from './resize';
+import { snapBox } from './snap';
 import { uiActions, useUI } from './store';
 import type { DesignData, ImageFormat, PxObject } from './types';
 import { canvasToBlob, createCanvas, ctx2d, debounce, fileToDataURL, loadImage } from './util';
@@ -94,6 +95,7 @@ class Editor {
       if (!(e.target as PxObject | undefined)?.excludeFromHistory) autoCommit();
     });
     c.on('text:editing:exited', autoCommit);
+    this.installSnapping(c);
     const sel = () => {
       this.bumpSelection();
       this.emit('selection', c.getActiveObject() ?? null);
@@ -109,6 +111,55 @@ class Editor {
     this.applySize();
     this.history.reset(this.serialize());
     this.fit();
+  }
+
+  /** Imán al centro y a los bordes del diseño al arrastrar, con líneas guía (Alt lo desactiva). */
+  private installSnapping(c: fabric.Canvas): void {
+    let guides: { x: number[]; y: number[] } = { x: [], y: [] };
+    c.on('object:moving', (e) => {
+      const o = e.target;
+      const ev = e.e as MouseEvent | undefined;
+      // Las fotos dentro de un marco se arrastran para encuadrarlas: ahí no hay imán.
+      const framed = /-photo$/.test((o as PxObject | undefined)?.erRole ?? '');
+      if (!o || ev?.altKey || framed) {
+        guides = { x: [], y: [] };
+        return;
+      }
+      const r = o.getBoundingRect();
+      // Tolerancia de unos 8 px en pantalla, sea cual sea el zoom.
+      const s = snapBox(r, { w: this.width, h: this.height }, 8 / this.zoom);
+      if (s.dx || s.dy) {
+        o.set({ left: o.left + s.dx, top: o.top + s.dy });
+        o.setCoords();
+      }
+      guides = { x: s.guidesX, y: s.guidesY };
+    });
+    const clear = () => {
+      if (!guides.x.length && !guides.y.length) return;
+      guides = { x: [], y: [] };
+      c.requestRenderAll();
+    };
+    c.on('mouse:up', clear);
+    c.on('selection:cleared', clear);
+    c.on('after:render', ({ ctx }) => {
+      if (ctx !== c.getContext() || (!guides.x.length && !guides.y.length)) return;
+      const z = this.zoom;
+      ctx.save();
+      ctx.strokeStyle = '#ff4f7b';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      for (const x of guides.x) {
+        ctx.moveTo(Math.round(x * z) + 0.5, 0);
+        ctx.lineTo(Math.round(x * z) + 0.5, this.height * z);
+      }
+      for (const y of guides.y) {
+        ctx.moveTo(0, Math.round(y * z) + 0.5);
+        ctx.lineTo(this.width * z, Math.round(y * z) + 0.5);
+      }
+      ctx.stroke();
+      ctx.restore();
+    });
   }
 
   // ---------- eventos ----------
