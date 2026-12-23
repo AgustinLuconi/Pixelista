@@ -25,11 +25,18 @@ export function TopBar() {
         <span className="max-md:hidden">Pixelista</span>
       </div>
       <div className="flex flex-1 items-center justify-center gap-1.5 overflow-x-auto [scrollbar-width:none] max-md:justify-start">
-        <Button ghost onClick={openNewDesign} title="Nuevo diseño">
-          Nuevo
+        <Button ghost onClick={openNewDesign} title="Nuevo diseño" className="max-md:px-2.5">
+          <Icon name="plus" className="size-5 md:hidden" />
+          <span className="max-md:sr-only">Nuevo</span>
         </Button>
-        <Button ghost onClick={() => fileRef.current?.click()} title="Abrir una imagen de tu equipo">
-          Abrir imagen
+        <Button
+          ghost
+          onClick={() => fileRef.current?.click()}
+          title="Abrir una imagen de tu equipo"
+          className="max-md:px-2.5"
+        >
+          <Icon name="image" className="size-5 md:hidden" />
+          <span className="max-md:sr-only">Abrir imagen</span>
         </Button>
         <input
           ref={fileRef}

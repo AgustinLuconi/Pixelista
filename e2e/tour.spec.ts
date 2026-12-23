@@ -26,7 +26,8 @@ test('capturas de cada pantalla', async ({ page }, info) => {
   await page.waitForTimeout(600);
   await shot('01-plantilla');
   for (const [i, id] of TOOLS.entries()) {
-    await openTool(page, id);
+    // Tocar la herramienta que ya está abierta la cierra en el celular.
+    if (!(await page.locator(`aside[data-panel="${id}"]`).isVisible())) await openTool(page, id);
     await page.waitForTimeout(300);
     await shot(`${String(i + 2).padStart(2, '0')}-${id}`);
   }

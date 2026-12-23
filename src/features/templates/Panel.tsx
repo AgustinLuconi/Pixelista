@@ -202,7 +202,7 @@ export function Panel() {
             <Button onClick={() => addFrame(true)}>Marco redondo</Button>
           </div>
           <Hint>
-            Hacé doble clic en un marco (o seleccionalo y subí una imagen) para poner tu foto adentro.
+            Tocá un marco y elegí "Poner foto" en la barra (o hacé doble clic) para poner tu foto adentro.
           </Hint>
         </Stack>
       </Section>

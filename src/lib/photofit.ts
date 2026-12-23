@@ -458,7 +458,7 @@ function drawHint(ctx: CanvasRenderingContext2D, frame: Frame, zoom: number): vo
     frame.erRole === 'collage-cell'
       ? 'Tocá para agregar foto'
       : COARSE
-        ? 'Tocá dos veces para poner tu foto'
+        ? 'Tocá y elegí Poner foto'
         : 'Doble clic para poner tu foto';
   let fs = clamp(Math.min(w, h) * 0.075, 11 / zoom, 34);
   ctx.font = `600 ${fs}px Inter, sans-serif`;

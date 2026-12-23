@@ -136,7 +136,7 @@ export function undoHint(env: { mac: boolean; touch: boolean }): string {
 export function appliedMessage(replaced: boolean, hasSlots: boolean, hint: string): string {
   if (replaced) return `Plantilla aplicada. ${hint}`;
   return hasSlots
-    ? 'Listo. Hacé doble clic (o tocá dos veces) en un marco para poner tu foto.'
+    ? 'Listo. Tocá un marco y elegí "Poner foto" (o hacé doble clic) para poner tu foto.'
     : 'Listo. Tocá un texto para editarlo.';
 }
 

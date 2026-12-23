@@ -83,9 +83,14 @@ export function SelectionToolbar({
     if (!editor.mounted) return;
     const c = editor.canvas;
     const hide = () => setMoving(true);
+    // Fuera del evento de Fabric: actualizar React en medio de enterEditing/exitEditing lo deja colgado.
+    let frame = 0;
     const show = () => {
-      setMoving(false);
-      refresh();
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        setMoving(false);
+        refresh();
+      });
     };
     c.on('object:moving', hide);
     c.on('object:scaling', hide);
@@ -105,19 +110,22 @@ export function SelectionToolbar({
       c.off('text:editing:entered', show);
       c.off('text:editing:exited', show);
       c.off('text:changed', show);
+      cancelAnimationFrame(frame);
       sc?.removeEventListener('scroll', show);
       removeEventListener('resize', show);
     };
   }, [scrollRef]);
 
   const active = editor.mounted ? editor.getActive() : null;
+  // Mientras se escribe, Fabric deja el texto como no seleccionable: eso no es una capa bloqueada.
+  const editingNow = isText(active) && !!active.isEditing;
   const visible =
     !!active &&
     !moving &&
     !dialog &&
     !busy &&
     !editor.canvas.isDrawingMode &&
-    !isLocked(active) &&
+    (editingNow || !isLocked(active)) &&
     active.visible;
 
   // La posición depende del tamaño de la barra y de dónde está el lienzo: se calcula después de dibujar.
