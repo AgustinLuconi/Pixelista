@@ -154,7 +154,7 @@ test('quitar fondo con IA en un worker: borde, fondo nuevo, pincel y restaurar',
   await openTool(page, 'bg-remove');
   const panel = page.locator('aside[data-panel="bg-remove"]');
   await expect(panel.getByText('La primera vez se descarga el modelo de IA')).toBeVisible();
-  const before = await screenPixel(page, 10, 10);
+  const before = await screenPixel(page, 40, 40);
   expect(before[2]).toBeLessThan(235); // pared celeste
 
   const t0 = Date.now();
@@ -164,8 +164,8 @@ test('quitar fondo con IA en un worker: borde, fondo nuevo, pincel y restaurar',
   console.log(`[${info.project.name}] recorte (con descarga del modelo): ${Date.now() - t0} ms`);
   expect(workers.some((u) => u.includes('segment'))).toBe(true);
   await expect(panel.getByText('Fondo quitado.')).toBeVisible();
-  // En la esquina de la foto ahora se ve el fondo blanco del diseño
-  await expect.poll(() => screenPixel(page, 10, 10)).toEqual([255, 255, 255, 255]);
+  // Cerca de la esquina de la foto (lejos del control de selección) ahora se ve el fondo blanco del diseño
+  await expect.poll(() => screenPixel(page, 40, 40)).toEqual([255, 255, 255, 255]);
 
   // Fondo nuevo de color: un rectángulo detrás del sujeto
   await panel.getByRole('button', { name: 'Color', exact: true }).click();

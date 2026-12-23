@@ -3,6 +3,7 @@ import { editor } from '@/core/editor';
 import { uiActions } from '@/core/store';
 import type { ImageFormat } from '@/core/types';
 import { safeFilename } from '@/core/util';
+import { Icon } from '@/ui/icons';
 import { Button, Chips, DialogFooter, Field, Slider, Stack } from '@/ui/kit';
 import { EXPORT_PRESETS, matchPreset, type ExportSettings } from './exportPresets';
 
@@ -100,9 +101,10 @@ export function ExportDialog() {
           </label>
         ))}
       </div>
-      <details>
-        <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-muted">
+      <details className="group">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between font-semibold text-muted">
           Avanzado: formato, tamaño y nombre
+          <Icon name="down" className="size-5 group-open:rotate-180" />
         </summary>
         <Stack className="pt-1">
           <Field label="Formato">

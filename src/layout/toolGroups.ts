@@ -26,7 +26,7 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
     icon: 'image',
     tools: [
       ['uploads', 'Subir'],
-      ['filters', 'Ajustes'],
+      ['filters', 'Retocar'],
       ['bg-remove', 'Quitar fondo'],
       ['eraser', 'Borrador'],
     ],
