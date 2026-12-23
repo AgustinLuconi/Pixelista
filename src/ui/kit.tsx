@@ -173,16 +173,31 @@ export function ColorField({
   onChange?: (v: string) => void;
   onCommit?: (v: string) => void;
 }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const commitRef = useRef(onCommit);
+  useEffect(() => {
+    commitRef.current = onCommit;
+  });
+  // El evento "change" nativo llega al cerrar el selector de color (React solo expone "input" como onChange).
+  // Así cada color elegido es un paso de deshacer, sin esperar a que el campo pierda el foco.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fire = () => commitRef.current?.(el.value);
+    el.addEventListener('change', fire);
+    return () => el.removeEventListener('change', fire);
+  }, []);
   return (
     <Field label={label}>
       <input
+        ref={ref}
         type="color"
         className="h-[38px] w-full rounded-lg border border-line bg-panel2 p-0.5"
         value={value}
         onChange={(e) => {
           onChange?.(e.target.value);
         }}
-        onBlur={(e) => onCommit?.(e.target.value)}
+        onBlur={(e) => commitRef.current?.(e.target.value)}
       />
     </Field>
   );

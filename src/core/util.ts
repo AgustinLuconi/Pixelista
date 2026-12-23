@@ -3,12 +3,36 @@ export const clamp = (v: number, min: number, max: number): number => Math.min(m
 
 export const uid = (prefix = 'o'): string => prefix + Math.random().toString(36).slice(2, 9);
 
-export function debounce<A extends unknown[]>(fn: (...args: A) => void, ms = 200): (...args: A) => void {
+export type Debounced<A extends unknown[]> = ((...args: A) => void) & {
+  /** Ejecuta ya la llamada pendiente, si hay una. */
+  flush(): void;
+  /** Descarta la llamada pendiente. */
+  cancel(): void;
+};
+
+export function debounce<A extends unknown[]>(fn: (...args: A) => void, ms = 200): Debounced<A> {
   let t: ReturnType<typeof setTimeout> | undefined;
-  return (...args: A) => {
+  let pending: A | null = null;
+  const d = ((...args: A) => {
     clearTimeout(t);
-    t = setTimeout(() => fn(...args), ms);
+    pending = args;
+    t = setTimeout(() => {
+      pending = null;
+      fn(...args);
+    }, ms);
+  }) as Debounced<A>;
+  d.flush = () => {
+    clearTimeout(t);
+    if (!pending) return;
+    const args = pending;
+    pending = null;
+    fn(...args);
   };
+  d.cancel = () => {
+    clearTimeout(t);
+    pending = null;
+  };
+  return d;
 }
 
 export function readFileAsDataURL(file: Blob): Promise<string> {

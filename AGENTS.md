@@ -50,9 +50,11 @@ El registro está en `src/features/registry.ts` (ya incluye las 10 herramientas)
 ## API del núcleo (`import { editor } from '@/core/editor'`)
 
 - `editor.canvas` (fabric.Canvas), `editor.width/height` (tamaño real; el zoom no afecta las coordenadas).
-- `newDesign(w, h, bg|null)`, `resize(w, h, {scaleContent})`, `setBackground(color|null)`, `background`.
+- `newDesign(w, h, bg|null, {keepHistory})` (con `keepHistory: true` se puede deshacer), `resize(w, h, {scaleContent})`, `setBackground(color|null)`, `background`.
 - `add(obj, {select, center})`, `centerObject(obj)`, `getActive()`, `getActiveImage()`, `isImage(obj)` (export aparte).
 - `await addImage(src, {fit, margin, select, props})`, `await replaceImageElement(img, src, {keepCrop})`, `getImageCanvas(img)`.
+- Zoom: `setZoom(z)`, `zoomAt(z, x?, y?)` (deja fijo el punto de la pantalla), `fit()`.
+- Selección: `selectAll()`, `await copySelection()`, `await paste()`, `duplicateSelection()`, `deleteSelection()` (no borra capas bloqueadas).
 - `renderToCanvas({multiplier, transparent})`, `await exportBlob({format, quality, multiplier, transparent})`, `await save(blob, nombre)`.
 - Historial: los cambios con el mouse se guardan solos. Si cambiás propiedades por código, llamá `editor.commit()` al final
   (en deslizadores: en `onCommit`, al soltar). Varios cambios juntos: `editor.batch(() => …)` + `commit()`.
@@ -61,7 +63,10 @@ El registro está en `src/features/registry.ts` (ya incluye las 10 herramientas)
 - Propiedades propias que se guardan: `id`, `erRole`, `erData` (tipos en `src/core/types.ts`, `PxObject`).
 - Eventos: `editor.on('change' | 'selection' | 'object-added', fn)` devuelve la desuscripción. En React: `useEditorEvent`.
 - Hooks: `useSelection()`, `useActiveImage()`, `useDocRev()` (`src/core/hooks.ts`).
-- Avisos y diálogos: `editor.toast(texto, 'ok'|'err')`, `const b = editor.busy('…'); b.update(0.5, 'texto'); b.done()`,
+- Atajos de teclado: la tabla está en `src/layout/shortcuts.ts` (lógica pura + ayuda que se abre con `?`).
+- Errores para mostrar: `UserFacingError` y `userMessage(e)` de `@/lib/ai/errors` (nunca mostrar mensajes del navegador en inglés).
+- Cursor de pincel en el lienzo: `src/features/eraser/brushCursor.ts`.
+- Avisos y diálogos: `editor.toast(texto, 'ok'|'err')`, `const b = editor.busy('…'); b.update(0.5, 'texto'); b.done()` (se pueden abrir varias a la vez; se cierra cuando terminan todas),
   `uiActions.dialog(título, <Componente/>, acciones?)` (`src/core/store.ts`); un diálogo con estado propio usa `DialogFooter`.
 - Archivos de public/: `assetUrl('ruta')` y `modelUrl('u2netp.onnx')` (`src/core/assets.ts`). Pasá URLs absolutas a los workers.
 

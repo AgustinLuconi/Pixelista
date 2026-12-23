@@ -216,7 +216,7 @@ export async function place(newDesign: boolean): Promise<void> {
   const res = await settle();
   if (!res) return;
   const doIt = async () => {
-    if (newDesign) editor.newDesign(STICKER, STICKER, null);
+    if (newDesign) editor.newDesign(STICKER, STICKER, null, { keepHistory: true });
     const m = newDesign ? (STICKER - 2 * MARGIN) / STICKER : 0.8;
     const obj = (await editor.batchAsync(() =>
       editor.addImage(res, {

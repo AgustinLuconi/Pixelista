@@ -1,39 +1,105 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { editor } from '@/core/editor';
 import { openImages } from '@/core/open-images';
 import { useUI } from '@/core/store';
+import { Welcome } from './Welcome';
+import { pinchZoom, wheelZoom } from './zoom';
 
-/** Área central con el lienzo. Acepta imágenes arrastradas. */
+/** Área central con el lienzo. Acepta imágenes arrastradas, zoom con Ctrl + rueda y pellizco. */
 export function Stage({ onReady }: { onReady: () => void }) {
-  const stageRef = useRef<HTMLElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const paperRef = useRef<HTMLDivElement>(null);
-  const { width, height } = useUI();
+  const width = useUI((s) => s.width);
+  const height = useUI((s) => s.height);
+  const [dragging, setDragging] = useState(false);
 
   useEffect(() => {
-    if (!stageRef.current || !paperRef.current) return;
-    editor.mount(paperRef.current, stageRef.current);
+    const st = stageRef.current;
+    if (!st || !paperRef.current) return;
+    editor.mount(paperRef.current, st);
     onReady();
+
+    // Ctrl/⌘ + rueda (y el pellizco del trackpad, que el navegador manda como rueda con Ctrl): zoom al puntero.
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      editor.zoomAt(wheelZoom(editor.zoom, e.deltaY, e.deltaMode), e.clientX, e.clientY);
+    };
+    // Pellizco con dos dedos en pantallas táctiles.
+    let pinch: { dist: number; zoom: number } | null = null;
+    const touchInfo = (t: TouchList) => {
+      const a = t[0]!;
+      const b = t[1]!;
+      return {
+        dist: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
+        x: (a.clientX + b.clientX) / 2,
+        y: (a.clientY + b.clientY) / 2,
+      };
+    };
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 2) return;
+      pinch = { dist: touchInfo(e.touches).dist, zoom: editor.zoom };
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      if (!pinch || e.touches.length !== 2) return;
+      e.preventDefault();
+      const t = touchInfo(e.touches);
+      editor.zoomAt(pinchZoom(pinch.zoom, pinch.dist, t.dist), t.x, t.y);
+    };
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2) pinch = null;
+    };
+    const cap = { capture: true };
+    st.addEventListener('wheel', onWheel, { passive: false });
+    // En captura, para enterarse del gesto antes que el lienzo de Fabric.
+    st.addEventListener('touchstart', onTouchStart, { capture: true, passive: true });
+    st.addEventListener('touchmove', onTouchMove, { capture: true, passive: false });
+    st.addEventListener('touchend', onTouchEnd, { capture: true, passive: true });
+    st.addEventListener('touchcancel', onTouchEnd, { capture: true, passive: true });
+    return () => {
+      st.removeEventListener('wheel', onWheel);
+      st.removeEventListener('touchstart', onTouchStart, cap);
+      st.removeEventListener('touchmove', onTouchMove, cap);
+      st.removeEventListener('touchend', onTouchEnd, cap);
+      st.removeEventListener('touchcancel', onTouchEnd, cap);
+    };
   }, [onReady]);
+
+  const hasFiles = (e: React.DragEvent) => [...(e.dataTransfer?.types ?? [])].includes('Files');
 
   return (
     <main
-      ref={stageRef}
-      className="stage-dots relative overflow-auto [grid-area:stage]"
-      onDragOver={(e) => e.preventDefault()}
+      className="relative overflow-hidden [grid-area:stage]"
+      onDragOver={(e) => {
+        e.preventDefault();
+        if (hasFiles(e)) setDragging(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+      }}
       onDrop={(e) => {
         e.preventDefault();
+        setDragging(false);
         void openImages([...(e.dataTransfer?.files ?? [])]);
       }}
     >
-      <div className="grid min-h-full min-w-full place-items-center p-8 max-md:p-3.5">
-        <div ref={paperRef} id="paper" className="checker shadow-[0_10px_40px_rgba(0,0,0,.55)]" />
+      <div ref={stageRef} className="stage-dots absolute inset-0 touch-pan-x touch-pan-y overflow-auto">
+        <div className="grid min-h-full min-w-full place-items-center p-8 max-md:p-3.5">
+          <div ref={paperRef} id="paper" className="checker shadow-[0_10px_40px_rgba(0,0,0,.55)]" />
+        </div>
       </div>
+      <Welcome />
       <div
         data-testid="size-badge"
-        className="pointer-events-none sticky bottom-3 left-3 -mt-10 ml-3 inline-block rounded-full bg-rail/85 px-2.5 py-1 text-xs text-muted tabular-nums"
+        className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-rail/85 px-2.5 py-1 text-xs text-muted tabular-nums"
       >
         {width} × {height} px
       </div>
+      {dragging && (
+        <div className="pointer-events-none absolute inset-3 grid place-items-center rounded-2xl border-2 border-dashed border-accent bg-accent-soft font-semibold">
+          Soltá las imágenes para agregarlas al diseño
+        </div>
+      )}
     </main>
   );
 }
