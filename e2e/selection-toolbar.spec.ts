@@ -42,6 +42,16 @@ test('barra de la selección: eliminar, copiar y pegar, duplicar, girar y deshac
   const box = (await bar.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(vp.width + 1);
+  // No tapa el control para girar (el círculo arriba de la selección).
+  const rot = await page.evaluate(async () => {
+    const { editor } = (await import('/src/core/editor.ts' as string)) as EditorModule;
+    const a = editor.getActive() as unknown as { oCoords: { mtr: { x: number; y: number } } };
+    const r = editor.canvas.upperCanvasEl.getBoundingClientRect();
+    return { x: r.left + a.oCoords.mtr.x, y: r.top + a.oCoords.mtr.y };
+  });
+  const overlaps =
+    rot.x >= box.x && rot.x <= box.x + box.width && rot.y >= box.y - 8 && rot.y <= box.y + box.height + 8;
+  expect(overlaps).toBe(false);
 
   await bar.getByRole('button', { name: 'Eliminar' }).click();
   await expect.poll(async () => (await objs(page)).length).toBe(0);

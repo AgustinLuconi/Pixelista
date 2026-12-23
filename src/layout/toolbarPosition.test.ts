@@ -9,13 +9,14 @@ describe('barra de la selección', () => {
     const p = toolbarPosition({ left: 150, top: 300, width: 100, height: 50 }, area, bar);
     expect(p.placement).toBe('above');
     expect(p.left).toBe(50);
-    expect(p.top).toBe(300 - 12 - 48);
+    // deja libre el control para girar, que está arriba de la selección
+    expect(p.top).toBe(300 - 64 - 48);
   });
 
   it('cerca del borde de arriba va abajo', () => {
-    const p = toolbarPosition({ left: 150, top: 20, width: 100, height: 50 }, area, bar);
+    const p = toolbarPosition({ left: 150, top: 60, width: 100, height: 50 }, area, bar);
     expect(p.placement).toBe('below');
-    expect(p.top).toBe(20 + 50 + 12);
+    expect(p.top).toBe(60 + 50 + 12);
   });
 
   it('si lo seleccionado ocupa todo, queda adentro arriba', () => {
