@@ -9,6 +9,7 @@ import { PanelHost } from '@/layout/PanelHost';
 import { Stage } from '@/layout/Stage';
 import { ToolRail } from '@/layout/ToolRail';
 import { TopBar } from '@/layout/TopBar';
+import { useBackButton } from '@/layout/useBackButton';
 import { useShortcuts } from '@/layout/useShortcuts';
 
 let started = false;
@@ -49,6 +50,7 @@ async function start(): Promise<void> {
 
 export function App() {
   useShortcuts();
+  useBackButton();
   const onReady = useCallback(() => void start(), []);
   return (
     <div className="grid h-dvh grid-cols-[76px_minmax(0,1fr)_320px] grid-rows-[56px_minmax(0,1fr)] [grid-template-areas:'top_top_top'_'rail_stage_panel'] max-lg:grid-cols-[76px_minmax(0,1fr)_280px] max-md:grid-cols-[minmax(0,1fr)] max-md:grid-rows-[52px_minmax(0,1fr)_auto_64px] max-md:[grid-template-areas:'top'_'stage'_'panel'_'rail']">
