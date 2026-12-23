@@ -41,6 +41,8 @@ interface UIState {
   busy: BusyState | null;
   toasts: Toast[];
   dialog: DialogState | null;
+  /** Autoguardado en el navegador (null: todavía no hubo cambios). */
+  saveState: 'saving' | 'saved' | 'error' | null;
 }
 
 export const useUI = create<UIState>(() => ({
@@ -56,6 +58,7 @@ export const useUI = create<UIState>(() => ({
   busy: null,
   toasts: [],
   dialog: null,
+  saveState: null,
 }));
 
 let toastSeq = 0;

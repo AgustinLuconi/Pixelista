@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import { uiActions, useUI } from '@/core/store';
-
-const isPhone = () => window.matchMedia('(max-width: 768px)').matches;
+import { isPhone } from './phone';
 
 /**
  * Botón "atrás" del celular (y del navegador): cierra el diálogo o el panel abierto en vez de salir de la app.

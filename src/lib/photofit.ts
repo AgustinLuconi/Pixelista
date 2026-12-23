@@ -400,7 +400,7 @@ export function installFrameHooks(): void {
     });
   });
 
-  // Celda de collage vacía: un toque (con cualquier herramienta abierta) abre el selector de fotos,
+  // Marco vacío (en pantallas táctiles) o celda de collage vacía: un toque (con cualquier herramienta abierta) abre el selector de fotos,
   // como dice el texto de ayuda. Arrastrar o hacer una selección no cuenta.
   c.on('mouse:up', (e) => {
     const t = e.target;
@@ -430,9 +430,9 @@ export function installFrameHooks(): void {
   });
 }
 
-/** Marcos que se llenan con un solo toque (las celdas del collage; los huecos de plantilla, con doble). */
-export const opensOnTap = (o: FabricObject | null | undefined): o is Frame =>
-  isFrame(o) && o.erRole === 'collage-cell';
+/** Marcos que se llenan con un solo toque: las celdas del collage y, en pantallas táctiles, todos. */
+export const opensOnTap = (o: FabricObject | null | undefined, touch = COARSE): o is Frame =>
+  isFrame(o) && (touch || o.erRole === 'collage-cell');
 
 const sameGeo = (a: FrameGeo, b: FrameGeo) =>
   Math.abs(a.x - b.x) < 0.01 &&
@@ -454,12 +454,7 @@ function drawHint(ctx: CanvasRenderingContext2D, frame: Frame, zoom: number): vo
   if (w * zoom < 40 || h * zoom < 30) return;
   const light = isLightColor(frame.fill);
   const ink = light ? 'rgba(40,40,52,.62)' : 'rgba(255,255,255,.92)';
-  const label =
-    frame.erRole === 'collage-cell'
-      ? 'Tocá para agregar foto'
-      : COARSE
-        ? 'Tocá y elegí Poner foto'
-        : 'Doble clic para poner tu foto';
+  const label = opensOnTap(frame) ? 'Tocá para agregar foto' : 'Doble clic para poner tu foto';
   let fs = clamp(Math.min(w, h) * 0.075, 11 / zoom, 34);
   ctx.font = `600 ${fs}px Inter, sans-serif`;
   let lines = [label];

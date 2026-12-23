@@ -46,6 +46,7 @@ export const tool: ToolDefinition = {
 limpiá modos especiales (pincel, eventos de Fabric) en el `return` de un `useEffect`.
 Estado que tiene que sobrevivir al cambio de herramienta: variable de módulo o un store de Zustand propio del feature.
 El registro está en `src/features/registry.ts` (ya incluye las 10 herramientas).
+En el celular se agrupan en cinco pestañas: si sumás una herramienta, agregala también en `src/layout/toolGroups.ts`.
 
 ## API del núcleo (`import { editor } from '@/core/editor'`)
 

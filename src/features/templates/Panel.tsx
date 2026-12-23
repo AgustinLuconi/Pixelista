@@ -5,7 +5,8 @@ import { useSelection } from '@/core/hooks';
 import { SIZE_PRESETS } from '@/core/presets';
 import { uiActions } from '@/core/store';
 import { fillFrame, isFrame, photoOf } from '@/lib/photofit';
-import { Button, Chips, FileButton, Hint, Section, Stack } from '@/ui/kit';
+import { Icon } from '@/ui/icons';
+import { Button, Chips, Empty, FileButton, Hint, Section, Stack } from '@/ui/kit';
 import {
   CATEGORIES,
   EXTRA_SIZES,
@@ -15,6 +16,7 @@ import {
   type TemplateDef,
 } from './library';
 import { PhotoControls } from './PhotoControls';
+import { matchesSearch } from './search';
 import { useScrollIntoViewOnShow } from './useScrollOnShow';
 import { addFrame, applyTemplate, cachedThumb, renderThumb, startBlank } from './templates';
 
@@ -123,8 +125,15 @@ function TemplateTile({ tpl }: { tpl: TemplateDef }) {
   );
 }
 
-function Gallery({ cat }: { cat: Cat }) {
-  const list = TEMPLATES.filter((t) => cat === 'all' || t.cat === cat);
+const CAT_NAMES = new Map<Cat, string>(CATEGORIES);
+
+function Gallery({ cat, query }: { cat: Cat; query: string }) {
+  // Al buscar se mira en todas las categorías.
+  const searching = !!query.trim();
+  const list = TEMPLATES.filter((t) =>
+    searching ? matchesSearch(query, [t.name, CAT_NAMES.get(t.cat) ?? '']) : cat === 'all' || t.cat === cat,
+  );
+  if (!list.length) return <Empty>No hay plantillas con ese nombre. Probá con otra palabra.</Empty>;
   return (
     <div className="grid grid-cols-2 items-start gap-2.5">
       {list.map((t) => (
@@ -137,8 +146,10 @@ function Gallery({ cat }: { cat: Cat }) {
 export function Panel() {
   const sel = useSelection();
   const [cat, setCatState] = useState<Cat>(lastCat);
+  const [query, setQuery] = useState('');
   const setCat = (c: Cat) => {
     lastCat = c;
+    setQuery('');
     setCatState(c);
   };
   const frame = isFrame(sel) && sel.erRole === 'image-slot' ? sel : null;
@@ -171,10 +182,25 @@ export function Panel() {
       <PhotoControls />
       <Section title="Plantillas">
         <Stack>
-          <div className="[&_button]:flex-none">
-            <Chips label="Categorías" options={CATEGORIES} value={cat} onChange={setCat} />
-          </div>
-          <Gallery cat={cat} />
+          <label className="flex min-h-11 items-center gap-2.5 rounded-[10px] border border-line bg-panel2 px-3 text-muted focus-within:border-accent">
+            <Icon name="search" />
+            <input
+              type="search"
+              aria-label="Buscar plantillas"
+              placeholder="Buscar plantillas"
+              className="w-full bg-transparent text-base text-ink outline-none placeholder:text-muted"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </label>
+          <Chips
+            scroll
+            label="Categorías"
+            options={CATEGORIES}
+            value={query.trim() ? null : cat}
+            onChange={setCat}
+          />
+          <Gallery cat={cat} query={query} />
         </Stack>
       </Section>
       <Section title="Tamaños">

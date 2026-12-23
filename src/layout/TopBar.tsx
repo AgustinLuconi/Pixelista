@@ -6,6 +6,7 @@ import { Icon } from '@/ui/icons';
 import { Button, IconButton } from '@/ui/kit';
 import { openExport, openHelp, openNewDesign } from './dialogs/open';
 import { InstallButton } from './InstallButton';
+import { SaveStatus } from './SaveStatus';
 
 export function TopBar() {
   const canUndo = useUI((s) => s.canUndo);
@@ -33,10 +34,9 @@ export function TopBar() {
           ghost
           onClick={() => fileRef.current?.click()}
           title="Abrir una imagen de tu equipo"
-          className="max-md:px-2.5"
+          className="max-md:hidden"
         >
-          <Icon name="image" className="size-5 md:hidden" />
-          <span className="max-md:sr-only">Abrir imagen</span>
+          Abrir imagen
         </Button>
         <input
           ref={fileRef}
@@ -51,7 +51,7 @@ export function TopBar() {
             void openImages(f);
           }}
         />
-        <span className="mx-1 h-6 w-px flex-none bg-line" />
+        <span className="mx-1 h-6 w-px flex-none bg-line max-md:hidden" />
         <IconButton
           icon="undo"
           label="Deshacer (Ctrl+Z)"
@@ -74,7 +74,7 @@ export function TopBar() {
           />
           <Button
             ghost
-            className="min-w-16 px-2 tabular-nums"
+            className="min-w-16 px-2 tabular-nums max-md:min-w-12"
             title="Ajustar a la pantalla (Ctrl + 0)"
             onClick={() => editor.fit()}
           >
@@ -88,11 +88,11 @@ export function TopBar() {
           />
         </div>
         <IconButton icon="help" label="Atajos de teclado (?)" className="max-md:hidden" onClick={openHelp} />
+        <SaveStatus className="ml-1 max-md:hidden" />
       </div>
       <InstallButton />
       <Button primary onClick={openExport} title="Exportar (Ctrl + Shift + E)">
-        <Icon name="download" className="size-5 md:hidden" />
-        <span className="max-md:sr-only">Exportar</span>
+        Exportar
       </Button>
     </header>
   );

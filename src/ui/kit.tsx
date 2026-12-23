@@ -1,4 +1,4 @@
-// Piezas de interfaz para los paneles de herramientas. Todas en español y con objetivos táctiles de 38-44 px.
+// Piezas de interfaz para los paneles de herramientas. Todas en español y con objetivos táctiles de 44 px en pantallas táctiles.
 import { useEffect, useRef, type ReactNode } from 'react';
 import { cx } from './cx';
 import { Icon, type IconName } from './icons';
@@ -55,9 +55,9 @@ export function Button({
       aria-pressed={pressed}
       onClick={onClick}
       className={cx(
-        'inline-flex min-h-[38px] flex-none items-center justify-center gap-2 rounded-[9px] border px-3.5 font-semibold whitespace-nowrap disabled:cursor-default disabled:opacity-40',
+        'inline-flex min-h-[38px] pointer-coarse:min-h-11 flex-none items-center justify-center gap-2 rounded-[9px] border px-3.5 font-semibold whitespace-nowrap disabled:cursor-default disabled:opacity-40',
         primary
-          ? 'border-accent bg-accent text-white hover:brightness-110'
+          ? 'border-accent bg-accent text-on-accent hover:brightness-110'
           : ghost
             ? 'border-transparent bg-transparent hover:bg-panel2'
             : 'border-line bg-panel2 hover:border-[#44444f]',
@@ -97,7 +97,7 @@ export function IconButton({
       disabled={disabled}
       onClick={onClick}
       className={cx(
-        'inline-grid size-[38px] flex-none place-items-center rounded-[9px] hover:bg-panel2 disabled:opacity-40',
+        'inline-grid size-[38px] pointer-coarse:size-11 flex-none place-items-center rounded-[9px] hover:bg-panel2 disabled:opacity-40',
         pressed && 'bg-accent-soft text-accent',
         className,
       )}
@@ -151,7 +151,8 @@ export function Slider({
   );
 }
 
-const fieldCls = 'min-h-[38px] w-full rounded-lg border border-line bg-panel2 px-2.5 py-2 text-base';
+const fieldCls =
+  'min-h-[38px] pointer-coarse:min-h-11 w-full rounded-lg border border-line bg-panel2 px-2.5 py-2 text-base';
 
 export function Field({ label, children }: { label?: string; children: ReactNode }) {
   return (
@@ -192,7 +193,7 @@ export function ColorField({
       <input
         ref={ref}
         type="color"
-        className="h-[38px] w-full rounded-lg border border-line bg-panel2 p-0.5"
+        className="h-[38px] pointer-coarse:h-11 w-full rounded-lg border border-line bg-panel2 p-0.5"
         value={value}
         onChange={(e) => {
           onChange?.(e.target.value);
@@ -260,21 +261,33 @@ export function Chips<T extends string>({
   value,
   onChange,
   label,
+  scroll,
 }: {
   options: readonly (readonly [T, string])[];
   value: T | null;
   onChange: (v: T) => void;
   label?: string;
+  /** Una sola fila que se desliza, en vez de varias. */
+  scroll?: boolean;
 }) {
   return (
-    <div className="flex flex-wrap gap-2" role="group" aria-label={label}>
+    <div
+      className={cx(
+        'flex gap-2',
+        scroll
+          ? '-mx-4 overflow-x-auto px-4 py-0.5 [scrollbar-width:none] [&>button]:flex-none [&>button]:px-3.5'
+          : 'flex-wrap',
+      )}
+      role="group"
+      aria-label={label}
+    >
       {options.map(([v, t]) => (
         <button
           key={v}
           type="button"
           aria-pressed={v === value}
           onClick={() => onChange(v)}
-          className="min-h-[34px] flex-1 rounded-lg border border-line bg-panel2 px-2.5 text-xs font-semibold aria-pressed:border-accent aria-pressed:bg-accent-soft"
+          className="min-h-[34px] pointer-coarse:min-h-11 flex-1 rounded-lg border border-line bg-panel2 px-2.5 text-xs font-semibold aria-pressed:border-accent aria-pressed:bg-accent-soft"
         >
           {t}
         </button>

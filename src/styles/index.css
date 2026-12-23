@@ -11,6 +11,7 @@
   --color-muted: #a3a3ae;
   --color-dim: #6f6f7a;
   --color-accent: #ff4f7b;
+  --color-on-accent: #1d0710;
   --color-accent-soft: rgb(255 79 123 / 0.16);
   --color-ok: #3ddc97;
   --color-warn: #ffb020;
@@ -51,6 +52,9 @@
   }
   * {
     min-width: 0;
+    /* Barras de desplazamiento finas y oscuras. */
+    scrollbar-width: thin;
+    scrollbar-color: #3a3a44 transparent;
   }
   button {
     cursor: pointer;
