@@ -197,6 +197,12 @@ test('collage: diseño, fotos, ajustes, celda vacía, encuadre, zoom y tamaño',
   await expect(panel.getByRole('slider', { name: 'Zoom de la foto' })).toBeVisible();
 
   // Arrastrar una foto mueve el encuadre dentro de la celda (la caja no se mueve).
+  // Antes se quita la selección, para que la barra de acciones no quede encima de la foto.
+  await page.evaluate(async () => {
+    const { editor } = (await import('/src/core/editor.ts' as string)) as EditorModule;
+    editor.canvas.discardActiveObject();
+    editor.canvas.requestRenderAll();
+  });
   s = await info(page);
   const before = s.photos[0];
   const crop0 = s.cropX[0] ?? 0;

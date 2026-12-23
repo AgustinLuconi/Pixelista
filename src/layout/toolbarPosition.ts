@@ -8,6 +8,8 @@ export interface Rect {
 }
 
 const GAP = 12;
+/** Arriba hay que dejar libre el control para girar, que Fabric dibuja a unos 40 px del borde (más su tamaño en pantallas táctiles). */
+const GAP_ABOVE = 64;
 const MARGIN = 8;
 
 /**
@@ -21,7 +23,7 @@ export function toolbarPosition(
 ): { left: number; top: number; placement: 'above' | 'below' | 'inside' } {
   const maxLeft = Math.max(MARGIN, area.w - bar.w - MARGIN);
   const left = Math.min(maxLeft, Math.max(MARGIN, sel.left + sel.width / 2 - bar.w / 2));
-  const above = sel.top - GAP - bar.h;
+  const above = sel.top - GAP_ABOVE - bar.h;
   if (above >= MARGIN) return { left, top: above, placement: 'above' };
   const below = sel.top + sel.height + GAP;
   if (below + bar.h <= area.h - MARGIN) return { left, top: below, placement: 'below' };

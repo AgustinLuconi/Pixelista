@@ -49,10 +49,9 @@ const PATHS = {
   check: '<path d="m5 12 5 5 9-10"/>',
   share:
     '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.3 10.8 7.4-4.3M8.3 13.2l7.4 4.3"/>',
-  forward:
-    '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h4"/>',
+  forward: '<path d="M12 13V3M8 7l4-4 4 4"/><path d="m4 14 8 4 8-4"/><path d="m4 18 8 4 8-4" opacity=".5"/>',
   backward:
-    '<rect x="4" y="4" width="11" height="11" rx="2"/><path d="M9 15v4a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-4" stroke-dasharray="2 2"/>',
+    '<path d="m4 6 8 4 8-4" opacity=".5"/><path d="m4 10 8 4 8-4"/><path d="M12 22V13M8 18l4 4 4-4"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.9.7c0 1.7-2.4 2.1-2.4 3.8M12 17h.01"/>',
 } as const;
 
