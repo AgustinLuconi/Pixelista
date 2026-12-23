@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState, type RefObject } from 'react';
-import { editor, isLocked } from '@/core/editor';
+import { editor, isImage, isLocked } from '@/core/editor';
+import { frameOf, isFrame, isFramedPhoto, photoOf, pickImageFor } from '@/lib/photofit';
 import { uiActions, useUI } from '@/core/store';
 import type { PxObject } from '@/core/types';
 import { Icon, type IconName } from '@/ui/icons';
@@ -40,6 +41,22 @@ function Tool({
   );
 }
 
+/** Cambia la foto manteniendo lugar, tamaño visible y filtros (un paso de deshacer). */
+async function replacePhoto(
+  img: Parameters<typeof editor.replaceImageElement>[0],
+  file: File,
+): Promise<void> {
+  const b = editor.busy('Cambiando la foto…');
+  try {
+    await editor.replaceImageElement(img, file);
+  } catch (e) {
+    console.error(e);
+    editor.toast('No se pudo abrir la imagen. Probá con un JPG, PNG o WebP.', 'err');
+  } finally {
+    b.done();
+  }
+}
+
 /**
  * Barra que aparece arriba de lo seleccionado (como en Canva): editar texto, copiar, pegar, duplicar, girar,
  * subir o bajar capa y eliminar. Sirve en especial en el celular, donde no hay teclado para los atajos.
@@ -59,6 +76,7 @@ export function SelectionToolbar({
   const [, refresh] = useReducer((n: number) => n + 1, 0);
   const [moving, setMoving] = useState(false);
   const barRef = useRef<HTMLDivElement>(null);
+  const replaceRef = useRef<HTMLInputElement>(null);
 
   // Se esconde mientras se mueve, escala o gira el objeto, y vuelve a ubicarse al soltar o al hacer scroll.
   useEffect(() => {
@@ -131,6 +149,11 @@ export function SelectionToolbar({
   if (!visible || !active) return null;
   const editing = isText(active) && !!active.isEditing;
   const many = editor.canvas.getActiveObjects().length > 1;
+  // Marco de foto (o foto dentro de un marco): poner o cambiar la foto. En el celular el doble toque no
+  // siempre llega al lienzo, así que este botón es el camino seguro.
+  const frame = isFrame(active) ? active : isFramedPhoto(active) ? frameOf(active) : null;
+  const plainImage =
+    isImage(active) && !isFramedPhoto(active) && !(active as PxObject).erData?.bgKey && !many ? active : null;
 
   return (
     <div
@@ -174,6 +197,16 @@ export function SelectionToolbar({
               )
             }
           />
+          {frame && (
+            <Tool
+              icon="image"
+              label={photoOf(frame) ? 'Cambiar foto' : 'Poner foto'}
+              onClick={() => pickImageFor(frame)}
+            />
+          )}
+          {plainImage && (
+            <Tool icon="image" label="Reemplazar foto" onClick={() => replaceRef.current?.click()} />
+          )}
           <Tool
             icon="copy"
             label="Copiar"
@@ -195,6 +228,18 @@ export function SelectionToolbar({
           <Tool icon="trash" label="Eliminar" danger onClick={() => editor.deleteSelection()} />
         </>
       )}
+      <input
+        ref={replaceRef}
+        type="file"
+        accept="image/*"
+        hidden
+        tabIndex={-1}
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (f && plainImage) void replacePhoto(plainImage, f);
+        }}
+      />
     </div>
   );
 }

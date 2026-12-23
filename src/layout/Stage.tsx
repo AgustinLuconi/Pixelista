@@ -82,6 +82,10 @@ export function Stage({ onReady }: { onReady: () => void }) {
       onDragLeave={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
       }}
+      // Mantener apretado el lienzo no abre el menú del navegador ("Descargar imagen", etc.).
+      onContextMenu={(e) => {
+        if ((e.target as HTMLElement).closest('#paper')) e.preventDefault();
+      }}
       onDrop={(e) => {
         e.preventDefault();
         setDragging(false);

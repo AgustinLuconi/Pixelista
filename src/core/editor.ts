@@ -396,7 +396,11 @@ class Editor {
     const crop = { cropX: imgObj.cropX, cropY: imgObj.cropY, width: imgObj.width, height: imgObj.height };
     await imgObj.setSrc(url);
     if (keepCrop) imgObj.set({ ...crop, scaleX: visW / crop.width, scaleY: visH / crop.height });
-    else imgObj.set({ scaleX: visW / el.naturalWidth, scaleY: visH / el.naturalHeight, cropX: 0, cropY: 0 });
+    else {
+      // Sin estirar: si la foto nueva tiene otra proporción, entra en la caja de la anterior.
+      const sc = Math.min(visW / el.naturalWidth, visH / el.naturalHeight);
+      imgObj.set({ scaleX: sc, scaleY: sc, cropX: 0, cropY: 0 });
+    }
     imgObj.setPositionByOrigin(center, 'center', 'center');
     if (keepFilters && imgObj.filters.length) imgObj.applyFilters();
     imgObj.setCoords();
