@@ -4,12 +4,13 @@ import * as fabric from 'fabric';
 import { editor } from '@/core/editor';
 import { useDocRev, useSelection } from '@/core/hooks';
 import { cx } from '@/ui/cx';
-import { Chips, ColorField, Field, Grid, Hint, Section, Slider, Stack, TextField } from '@/ui/kit';
+import { Chips, ColorField, Grid, Hint, Section, Slider, Stack, TextField } from '@/ui/kit';
 import { useSynced } from '@/ui/useSynced';
 import { toHex } from '../elements/color';
 import { DocumentSwatches } from '../elements/DocColors';
 import { designScale } from '../elements/shapes';
-import { FONTS, FONT_FALLBACK, baseFamily, ensureFont } from './fonts';
+import { FontPicker } from './FontPicker';
+import { FONTS, baseFamily, ensureFont } from './fonts';
 import {
   TEXT_PRESETS,
   addButtonProps,
@@ -164,30 +165,19 @@ function TextControls({ targets }: { targets: TextObj[] }) {
         }}
         onCommit={commit}
       />
-      <Field label="Fuente">
-        <select
-          aria-label="Fuente"
-          className="min-h-[38px] w-full rounded-lg border border-line bg-panel2 px-2.5 py-2 text-base"
-          value={shownFamily}
-          style={{ fontFamily: `"${shownFamily}"${FONT_FALLBACK}` }}
-          onChange={(e) => {
-            const f = e.target.value;
-            setPending({ obj: o, font: f });
-            void applyFont(targets.slice(), f).then((applied) => {
-              if (!applied) return;
-              setPending(null);
-              editor.commit();
-              editor.bumpSelection();
-            });
-          }}
-        >
-          {fontOptions.map((f) => (
-            <option key={f} value={f} style={{ fontFamily: `"${f}"${FONT_FALLBACK}` }}>
-              {f}
-            </option>
-          ))}
-        </select>
-      </Field>
+      <FontPicker
+        value={shownFamily}
+        options={fontOptions}
+        onChange={(f) => {
+          setPending({ obj: o, font: f });
+          void applyFont(targets.slice(), f).then((applied) => {
+            if (!applied) return;
+            setPending(null);
+            editor.commit();
+            editor.bumpSelection();
+          });
+        }}
+      />
       {pendingFont && pendingFont !== family && (
         <p className="m-0 -mt-1.5 text-xs text-muted" aria-live="polite">
           Cargando la fuente {pendingFont}…

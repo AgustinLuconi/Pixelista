@@ -370,3 +370,71 @@ test('los retoques con pincel quedan guardados: sobreviven a recargar y a recalc
   await expect.poll(() => alphaAt(page, 400, 150)).toBeLessThan(30);
   expect(errors).toEqual([]);
 });
+
+test('lo que se cambia con el borrador en una foto recortada no se pierde al tocar Quitar fondo', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== 'escritorio', 'Alcanza con probarlo una vez');
+  const errors = collectErrors(page);
+  await openApp(page);
+  test.skip(!(await hasDevEditor(page)), 'Necesita el servidor de desarrollo');
+  await addPhoto(page);
+  await openTool(page, 'bg-remove');
+  const panel = page.locator('aside[data-panel="bg-remove"]');
+  await panel.getByRole('button', { name: 'Quitar fondo' }).click();
+  await expect(panel.locator('[data-bg-cut]')).toBeVisible({ timeout: 60_000 });
+  await idle(page, panel);
+
+  const colorAt = (x: number, y: number) =>
+    page.evaluate(
+      async ([x, y]) => {
+        const { editor } = (await import('/src/core/editor.ts' as string)) as EditorModule;
+        const o = editor.canvas
+          .getObjects()
+          .find((o) => o.type === 'image' && o.erRole !== 'bg-remove-fill')!;
+        return [...editor.getImageCanvas(o).getContext('2d')!.getImageData(x!, y!, 1, 1).data];
+      },
+      [x, y],
+    );
+
+  const isGreen = ([r, g, b, a]: number[]) => r! <= 15 && g! >= 240 && b! <= 15 && a! > 200;
+
+  // Lo mismo que hace el borrador mágico: cambia la foto original (acá, un cuadrado verde en el torso).
+  await page.evaluate(async () => {
+    const { editor } = (await import('/src/core/editor.ts' as string)) as EditorModule;
+    type Engine = {
+      originalCanvas(o: unknown): Promise<HTMLCanvasElement | null>;
+      replaceOriginal(o: unknown, c: HTMLCanvasElement): Promise<void>;
+    };
+    const eng = (await import('/src/features/bg-remove/engine.ts' as string)) as Engine;
+    const o = editor.canvas.getObjects().find((o) => o.type === 'image' && o.erRole !== 'bg-remove-fill')!;
+    const orig = (await eng.originalCanvas(o))!;
+    const g = orig.getContext('2d')!;
+    g.fillStyle = '#00ff00';
+    g.fillRect(380, 300, 40, 40);
+    await eng.replaceOriginal(o, orig);
+  });
+  await idle(page, panel);
+  expect(isGreen(await colorAt(400, 320))).toBe(true);
+
+  // Ajustar el borde vuelve a recortar desde la original: el cambio sigue ahí.
+  await panel.getByRole('slider', { name: 'Ajustar borde' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await idle(page, panel);
+  expect(isGreen(await colorAt(400, 320))).toBe(true);
+  expect(await alphaAt(page, 10, 10)).toBeLessThan(40);
+
+  // Deshacer dos veces (borde y borrador) vuelve al torso original, también al recalcular.
+  await page.evaluate(async () => {
+    const { editor } = (await import('/src/core/editor.ts' as string)) as EditorModule;
+    await editor.undo();
+    await editor.undo();
+  });
+  await expect.poll(async () => (await colorAt(400, 320))[1]).toBeLessThan(250);
+  await selectPhoto(page);
+  await panel.getByRole('slider', { name: 'Ajustar borde' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await idle(page, panel);
+  expect((await colorAt(400, 320))[1]).toBeLessThan(250);
+  expect(errors).toEqual([]);
+});

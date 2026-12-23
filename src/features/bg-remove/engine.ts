@@ -33,7 +33,12 @@ interface CacheEntry {
   src: HTMLCanvasElement;
   /** Máscara cruda del modelo, a tamaño de trabajo. */
   mask: HTMLCanvasElement;
+  /** Huella de erData.originalSrc de la que salió src (cambia con el borrador; deshacer la vuelve atrás). */
+  srcOf: string;
 }
+
+/** Huella barata de un dataURL largo. */
+export const srcPrint = (url: string): string => `${url.length}:${url.slice(-64)}`;
 
 /**
  * Caché por recorte (clave = erData.bgKey): foto y máscara del modelo. Sobrevive al cambiar de herramienta,
@@ -109,11 +114,18 @@ function sourceCanvas(img: Img): { canvas: HTMLCanvasElement; cropped: boolean }
 /** Asegura que haya fuente y máscara en caché (tras recargar la página hay que recalcular). */
 async function ensureCache(data: BgData, onProgress?: Progress): Promise<CacheEntry> {
   const hit = cache.get(data.bgKey);
-  if (hit) return hit;
+  const print = srcPrint(data.originalSrc);
+  if (hit && hit.srcOf === print) return hit;
   const el = await loadImage(data.originalSrc);
   const src = scaledCopy(el, el.naturalWidth, el.naturalHeight);
+  if (hit) {
+    // Otra versión de la misma foto (borrador mágico o deshacer): la máscara del modelo sigue sirviendo.
+    const entry: CacheEntry = { ...hit, src, srcOf: print };
+    cache.set(data.bgKey, entry);
+    return entry;
+  }
   const mask = await services.ai.getMask(src, { onProgress });
-  const entry: CacheEntry = { src, mask: workMask(mask) };
+  const entry: CacheEntry = { src, mask: workMask(mask), srcOf: print };
   cache.set(data.bgKey, entry);
   return entry;
 }
@@ -207,7 +219,7 @@ export async function cut(img: Img): Promise<number> {
     const { canvas: src, cropped } = sourceCanvas(img);
     const originalSrc = cropped ? src.toDataURL('image/png') : img.getSrc();
     const mask = await services.ai.getMask(src, { onProgress: (f, t) => b.update(f, t) });
-    cache.set(key, { src, mask: workMask(mask) });
+    cache.set(key, { src, mask: workMask(mask), srcOf: srcPrint(originalSrc) });
     img.erData = startCut(img.erData, key, originalSrc);
     b.update(1, 'Recortando…');
     await recompose(img);
@@ -243,6 +255,31 @@ export async function restoreOriginal(img: Img): Promise<void> {
   });
   editor.commit();
   editor.bumpSelection();
+}
+
+/** Foto original (sin recortar) de una imagen con el fondo quitado, como canvas. null si no está recortada. */
+export async function originalCanvas(img: Img): Promise<HTMLCanvasElement | null> {
+  const data = bgData(img);
+  if (!data) return null;
+  const el = await loadImage(data.originalSrc);
+  return scaledCopy(el, el.naturalWidth, el.naturalHeight);
+}
+
+/**
+ * Cambia la foto original de un recorte (por ejemplo, después del borrador mágico) y vuelve a recortar con la
+ * misma máscara, ajustes y trazos. Así cambiar después un ajuste de Quitar fondo no pierde ese cambio.
+ * Un solo paso del historial.
+ */
+export async function replaceOriginal(img: Img, original: HTMLCanvasElement): Promise<void> {
+  const data = bgData(img);
+  if (!data) return;
+  remember(img);
+  const url = original.toDataURL('image/png');
+  const hit = cache.get(data.bgKey);
+  // La máscara del modelo sigue sirviendo: solo cambió el contenido, no el sujeto.
+  if (hit) cache.set(data.bgKey, { ...hit, src: original, srcOf: srcPrint(url) });
+  img.erData = { ...img.erData, originalSrc: url };
+  await recompose(img);
 }
 
 /** Guarda un ajuste del borde en erData (después hay que llamar a recompose). */

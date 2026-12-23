@@ -5,6 +5,7 @@ import { PencilBrush, type FabricImage, type Path } from 'fabric';
 import { editor, isImage } from '@/core/editor';
 import { useUI } from '@/core/store';
 import type { PxObject } from '@/core/types';
+import { originalCanvas, replaceOriginal } from '@/features/bg-remove/engine';
 import { UploadAction } from '@/features/uploads/UploadAction';
 import { userMessage } from '@/lib/ai/errors';
 import { services } from '@/services';
@@ -166,11 +167,16 @@ export function Panel() {
       const src = editor.getImageCanvas(img);
       // fabric.Path cumple StrokeLike (path, pathOffset, strokeWidth, calcTransformMatrix).
       const mask = buildMask(img, strokes.current as unknown as StrokeLike[], src.width, src.height);
-      const out = await services.ai.inpaint(src, mask, { onProgress: (f) => b.update(f) });
+      // Foto con el fondo quitado: se borra sobre la original y se vuelve a recortar, así el cambio no se
+      // pierde si después se toca un ajuste de Quitar fondo (que recorta de nuevo desde la original).
+      const orig = await originalCanvas(img);
+      const base = orig && orig.width === src.width && orig.height === src.height ? orig : null;
+      const out = await services.ai.inpaint(base ?? src, mask, { onProgress: (f) => b.update(f) });
       // Primero se quitan los trazos (no van al historial) y después se cambia el bitmap (eso sí se guarda).
       // Con keepCrop, una imagen recortada conserva su parte oculta.
       clearStrokes();
-      await editor.replaceImageElement(img, out, { keepCrop: true });
+      if (base) await replaceOriginal(img, out);
+      else await editor.replaceImageElement(img, out, { keepCrop: true });
       editor.toast('Listo, se borró lo marcado', 'ok');
     } catch (e) {
       console.error(e);

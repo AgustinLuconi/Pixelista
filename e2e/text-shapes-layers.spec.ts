@@ -44,7 +44,9 @@ test('texto: agregar, estilos listos y controles', async ({ page }) => {
   await p.getByLabel('Agregar sombra').check();
   await expect(p.getByRole('slider', { name: 'Desenfoque', exact: true })).toBeVisible();
   await p.getByRole('textbox', { name: 'Contenido' }).fill('Hola Pixelista');
-  await p.getByLabel('Fuente').selectOption('Anton');
+  await p.getByRole('button', { name: /^Fuente:/ }).click();
+  await p.getByRole('group', { name: 'Fuentes' }).getByRole('button', { name: 'Anton', exact: true }).click();
+  await expect(p.getByRole('button', { name: 'Fuente: Anton' })).toBeVisible();
   await expect.poll(async () => (await active(page))?.fontFamily, { timeout: 8000 }).toBe('Anton');
   t = await active(page);
   expect(t).toMatchObject({ text: 'Hola Pixelista', underline: true, textAlign: 'left', fontSize: 150 });

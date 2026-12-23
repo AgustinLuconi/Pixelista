@@ -3,6 +3,7 @@
 import * as fabric from 'fabric';
 import type { FabricImage, FabricObject, TFiller } from 'fabric';
 import { History } from './history';
+import { adaptBox } from './resize';
 import { uiActions, useUI } from './store';
 import type { DesignData, ImageFormat, PxObject } from './types';
 import { canvasToBlob, createCanvas, ctx2d, debounce, fileToDataURL, loadImage } from './util';
@@ -168,13 +169,16 @@ class Editor {
 
   /** Cambia el tamaño del diseño sin borrar objetos (opcionalmente reescala el contenido). */
   resize(w: number, h: number, { scaleContent = false } = {}): void {
-    const sx = w / this.width;
-    const sy = h / this.height;
     this.batch(() => {
       if (scaleContent) {
-        const s = Math.min(sx, sy);
+        const from = { w: this.width, h: this.height };
+        const to = { w, h };
         for (const o of this.canvas.getObjects()) {
-          o.set({ left: o.left * sx, top: o.top * sy, scaleX: o.scaleX * s, scaleY: o.scaleY * s });
+          const c = o.getCenterPoint();
+          const r = o.getBoundingRect();
+          const { cx, cy, scale } = adaptBox({ cx: c.x, cy: c.y, w: r.width, h: r.height }, from, to);
+          o.set({ scaleX: o.scaleX * scale, scaleY: o.scaleY * scale });
+          o.setPositionByOrigin(new fabric.Point(cx, cy), 'center', 'center');
           o.setCoords();
         }
       }
