@@ -3,6 +3,7 @@ import * as fabric from 'fabric';
 import type { FabricObject, FabricText } from 'fabric';
 import { editor } from '@/core/editor';
 import type { PxObject } from '@/core/types';
+import { cascadeSpot } from '../elements/shapes';
 import { baseFamily, ensureFont } from './fonts';
 import type { ShadowSpec, TextProps } from './presets';
 
@@ -71,7 +72,12 @@ export async function addText(text: string, props: TextProps): Promise<fabric.Te
     width: props.width ?? editor.width * 0.8,
     shadow: shadow ? makeShadow(shadow) : null,
   });
-  editor.add(t, { center: true, select: true });
+  // Centrado en el diseño; si ya hay otro objeto justo ahí (por ejemplo, el título anterior), se corre un poco.
+  editor.centerObject(t, false);
+  const step = Math.max(12, Math.round(Math.min(editor.width, editor.height) * 0.03));
+  t.set(cascadeSpot({ left: t.left, top: t.top }, editor.canvas.getObjects(), step));
+  t.setCoords();
+  editor.add(t, { select: true });
   return t;
 }
 
@@ -102,15 +108,22 @@ export function setTextProps(targets: TextObj[], props: Record<string, unknown>,
 }
 
 let warnedFont = false;
-/** Cambia la fuente (espera a que cargue; si no llega, avisa una vez y se muestra una parecida). */
-export async function applyFont(targets: TextObj[], family: string): Promise<void> {
+let fontSeq = 0;
+/**
+ * Cambia la fuente: espera a que cargue antes de medir el texto (si no llega, avisa una vez y se muestra
+ * una parecida). Si mientras tanto se eligió otra fuente, no hace nada y devuelve false.
+ */
+export async function applyFont(targets: TextObj[], family: string): Promise<boolean> {
+  const my = ++fontSeq;
   const ok = await Promise.all(targets.map((o) => ensureFont(family, o.fontWeight, o.fontStyle)));
+  if (my !== fontSeq) return false;
   if (!ok.every(Boolean) && !warnedFont) {
     warnedFont = true;
     editor.toast('No se pudo cargar esa fuente; se muestra una parecida.', 'err');
   }
   setTextProps(targets, { fontFamily: family });
   refreshTexts(family);
+  return true;
 }
 
 let installed = false;

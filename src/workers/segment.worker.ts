@@ -5,6 +5,7 @@ import * as ort from 'onnxruntime-web/wasm';
 import {
   MODEL_SIZE,
   decodeBase64,
+  downloadLabel,
   guidedFilter,
   normalizePrediction,
   resizeGray,
@@ -63,11 +64,7 @@ async function fetchModel(url: string, base64: boolean, onProgress: Progress): P
       }
       buf.set(value, got);
       got += value.length;
-      const mb = Math.round((got / 1048576) * 10) / 10;
-      onProgress(
-        Math.min(0.75, (got / total) * 0.75),
-        `Descargando el modelo… ${String(mb).replace('.', ',')} MB`,
-      );
+      onProgress(Math.min(0.75, (got / total) * 0.75), downloadLabel(got, total));
     }
   const bytes = reader ? buf.subarray(0, got) : buf;
   return base64 ? decodeBase64(new TextDecoder().decode(bytes)) : bytes;

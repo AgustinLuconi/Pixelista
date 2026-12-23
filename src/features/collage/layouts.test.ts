@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  assignCells,
   cellRects,
   defaultSettings,
   filterLayouts,
@@ -103,5 +104,21 @@ describe('cellRects', () => {
 
   it('ajustes por defecto proporcionales al lado menor', () => {
     expect(defaultSettings(1080, 1920)).toEqual({ gap: 16, margin: 16, radius: 0 });
+  });
+});
+
+describe('assignCells', () => {
+  it('cada foto se queda en su celda aunque haya celdas vacías antes', () => {
+    expect(assignCells([0, 2, 3], 4)).toEqual([0, 2, 3]);
+  });
+  it('las que no tienen lugar en el diseño nuevo van a las celdas libres, en orden', () => {
+    expect(assignCells([0, 3, 5], 4)).toEqual([0, 3, 1]);
+    expect(assignCells([1, 4, 5], 3)).toEqual([1, 0, 2]);
+  });
+  it('si sobran fotos, quedan afuera (null)', () => {
+    expect(assignCells([0, 1, 2, 3], 2)).toEqual([0, 1, null, null]);
+  });
+  it('celdas repetidas o inválidas no pisan a otra foto', () => {
+    expect(assignCells([1, 1, NaN], 3)).toEqual([1, 0, 2]);
   });
 });

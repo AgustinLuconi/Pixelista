@@ -2,7 +2,7 @@
 import { canvasToBlob, createCanvas, ctx2d } from '@/core/util';
 import { alphaChannel, outlineRGBA } from './outline';
 import { hasUsefulTransparency, opaqueBounds } from './trim';
-import { encodeUnderLimit, WHATSAPP_LIMIT } from './webp';
+import { encodeFirstUnder, WHATSAPP_LIMIT } from './webp';
 
 /** Lado máximo de trabajo del sujeto (px). */
 export const WORK = 1024;
@@ -152,7 +152,24 @@ export function thumbnail(c: HTMLCanvasElement, max = 220): HTMLCanvasElement {
   return t;
 }
 
-/** Centra un render del diseño en 512 × 512 transparente y baja la calidad WebP hasta pesar menos de 100 KB. */
+/** Versión más suave de un canvas: se achica a `k` y se vuelve a agrandar (menos detalle, pesa menos). */
+function softened(src: HTMLCanvasElement, k: number): HTMLCanvasElement {
+  const small = createCanvas(Math.max(1, Math.round(src.width * k)), Math.max(1, Math.round(src.height * k)));
+  const sg = ctx2d(small);
+  sg.imageSmoothingQuality = 'high';
+  sg.drawImage(src, 0, 0, small.width, small.height);
+  const out = createCanvas(src.width, src.height);
+  const g = ctx2d(out);
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(small, 0, 0, out.width, out.height);
+  return out;
+}
+
+/**
+ * Centra un render del diseño en 512 × 512 transparente y baja la calidad WebP hasta pesar menos de 100 KB.
+ * Si una foto con mucho detalle no entra ni con la calidad más baja, prueba versiones un poco más suaves
+ * (siempre de 512 × 512).
+ */
 export async function encodeWhatsApp(rendered: HTMLCanvasElement, limit = WHATSAPP_LIMIT) {
   const out = createCanvas(STICKER, STICKER);
   const g = ctx2d(out);
@@ -161,10 +178,16 @@ export async function encodeWhatsApp(rendered: HTMLCanvasElement, limit = WHATSA
   const w = rendered.width * s;
   const h = rendered.height * s;
   g.drawImage(rendered, (STICKER - w) / 2, (STICKER - h) / 2, w, h);
-  return encodeUnderLimit(async (q) => {
-    const blob = await canvasToBlob(out, 'image/webp', q);
+  const encoder = (c: HTMLCanvasElement) => async (q: number) => {
+    const blob = await canvasToBlob(c, 'image/webp', q);
     if (blob.type !== 'image/webp')
       throw new Error('Tu navegador no puede crear WebP. Probá con Chrome, Edge o Firefox.');
     return blob;
-  }, limit);
+  };
+  // Las versiones suaves se crean solo si hacen falta.
+  const lazy = (k: number) => {
+    let c: HTMLCanvasElement | null = null;
+    return (q: number) => encoder((c ??= softened(out, k)))(q);
+  };
+  return encodeFirstUnder([encoder(out), lazy(0.75), lazy(0.5)], limit);
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { encodeUnderLimit, qualitySteps } from './webp';
+import { encodeFirstUnder, encodeUnderLimit, formatKB, qualitySteps, whatsAppSummary } from './webp';
 
 describe('qualitySteps', () => {
   it('baja de a 0.1 desde 0.95 hasta 0.05', () => {
@@ -30,5 +30,52 @@ describe('encodeUnderLimit', () => {
     const r = await encodeUnderLimit(async () => ({ size: 1e9 }));
     expect(r.quality).toBe(0.05);
     expect(r.ok).toBe(false);
+  });
+});
+
+describe('encodeFirstUnder', () => {
+  it('si la original entra, no prueba las versiones suaves', async () => {
+    let soft = 0;
+    const r = await encodeFirstUnder([
+      async (q) => ({ size: Math.round(q * 150_000) }),
+      async () => (soft++, { size: 1 }),
+    ]);
+    expect([r.variant, r.ok, soft]).toEqual([0, true, 0]);
+    expect(r.blob.size).toBeLessThan(100 * 1024);
+  });
+
+  it('una foto con mucho detalle pasa a la versión más suave que entre', async () => {
+    const r = await encodeFirstUnder([
+      async () => ({ size: 300_000 }),
+      async (q) => ({ size: 90_000 + Math.round(q * 50_000) }),
+      async () => ({ size: 10 }),
+    ]);
+    expect(r.variant).toBe(1);
+    expect(r.ok).toBe(true);
+    expect(r.blob.size).toBeLessThan(100 * 1024);
+  });
+
+  it('si nada entra, devuelve la más liviana', async () => {
+    const r = await encodeFirstUnder([async () => ({ size: 500_000 }), async () => ({ size: 200_000 })]);
+    expect([r.variant, r.ok, r.blob.size]).toEqual([1, false, 200_000]);
+  });
+});
+
+describe('formatKB', () => {
+  it('usa coma decimal', () => {
+    expect(formatKB(43315)).toBe('42,3 KB');
+    expect(formatKB(0)).toBe('0,0 KB');
+  });
+});
+
+describe('whatsAppSummary', () => {
+  it('cuenta el peso final y si hubo que suavizar', () => {
+    expect(whatsAppSummary({ size: 43315, quality: 0.85, variant: 0, ok: true })).toBe(
+      'WebP 512 × 512 de 42,3 KB (calidad 85 %).',
+    );
+    expect(whatsAppSummary({ size: 99000, quality: 0.05, variant: 1, ok: true })).toMatch(/Se suavizó/);
+    expect(whatsAppSummary({ size: 150 * 1024, quality: 0.05, variant: 2, ok: false })).toBe(
+      'Pesa 150,0 KB: WhatsApp pide menos de 100 KB. Probá con menos detalle o sin sombra.',
+    );
   });
 });

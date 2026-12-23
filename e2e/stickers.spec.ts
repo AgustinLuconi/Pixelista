@@ -142,6 +142,8 @@ test('sticker desde PNG transparente: colocar, retocar, texto, insignias y desca
     return [bmp.width, bmp.height];
   }, webp.toString('base64'));
   expect(dims).toEqual([512, 512]);
+  // El panel dice cuánto pesó el archivo final.
+  await expect(p.getByTestId('sticker-size')).toContainText(/\d+,\d KB/);
 
   download = page.waitForEvent('download');
   await p.getByRole('button', { name: 'Descargar sticker PNG' }).click();

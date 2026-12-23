@@ -1,4 +1,6 @@
 // Estado de un recorte, guardado en img.erData (entra en el historial y en el diseño guardado).
+// erData nunca se modifica en el lugar: siempre se arma un objeto nuevo (el historial comparte referencias).
+import { isStroke, type BgStroke } from './strokes';
 
 export interface Refine {
   /** Suavizar borde (px de la máscara de trabajo). */
@@ -23,8 +25,8 @@ export interface BgData {
   /** Imagen original (dataURL o URL) para recalcular o restaurar. */
   originalSrc: string;
   refine: Refine;
-  /** Cuántos trazos de pincel están vigentes (los deshechos se descartan). */
-  edits: number;
+  /** Trazos del pincel de retoque, en orden (se guardan con el diseño y siguen al deshacer). */
+  strokes: BgStroke[];
   fill: Fill;
 }
 
@@ -49,21 +51,33 @@ export function readBgData(erData: ErData): BgData | null {
     bgKey: erData.bgKey as string,
     originalSrc: erData.originalSrc as string,
     refine: { ...DEFAULT_REFINE, ...refine },
-    edits: typeof erData.edits === 'number' ? erData.edits : 0,
+    strokes: Array.isArray(erData.strokes) ? (erData.strokes as unknown[]).filter(isStroke) : [],
     fill: { ...DEFAULT_FILL, ...fill },
   };
 }
 
+/** Claves de erData que son de esta herramienta ('edits' es de versiones viejas). */
+const KEYS = ['bgKey', 'originalSrc', 'refine', 'strokes', 'edits', 'fill'];
+
 /** erData después de recortar (conserva lo que otras herramientas hayan guardado). */
 export function startCut(erData: ErData, bgKey: string, originalSrc: string): Record<string, unknown> {
+  const { edits: _old, ...rest } = erData ?? {};
   return {
-    ...erData,
+    ...rest,
     bgKey,
     originalSrc,
     refine: { ...DEFAULT_REFINE },
-    edits: 0,
+    strokes: [],
     fill: { ...DEFAULT_FILL },
   };
+}
+
+/** erData con un trazo más del pincel (los anteriores se comparten, no se copian). */
+export function addBgStroke(erData: ErData, stroke: BgStroke): Record<string, unknown> {
+  const cur = readBgData(erData);
+  if (!cur) throw new Error('La imagen no está recortada');
+  const { edits: _old, ...rest } = erData ?? {};
+  return { ...rest, strokes: [...cur.strokes, stroke] };
 }
 
 /** erData con un ajuste cambiado. */
@@ -80,9 +94,7 @@ export function patchBgData<G extends 'refine' | 'fill'>(
 /** erData sin los datos del recorte (al restaurar el original). undefined si no queda nada. */
 export function clearCut(erData: ErData): Record<string, unknown> | undefined {
   if (!erData) return undefined;
-  const rest = Object.fromEntries(
-    Object.entries(erData).filter(([k]) => !['bgKey', 'originalSrc', 'refine', 'edits', 'fill'].includes(k)),
-  );
+  const rest = Object.fromEntries(Object.entries(erData).filter(([k]) => !KEYS.includes(k)));
   return Object.keys(rest).length ? rest : undefined;
 }
 

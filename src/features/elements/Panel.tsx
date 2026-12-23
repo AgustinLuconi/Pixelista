@@ -7,9 +7,18 @@ import type { PxObject } from '@/core/types';
 import { useSynced } from '@/ui/useSynced';
 import { Button, ColorField, Grid, Hint, Section, Slider, Stack } from '@/ui/kit';
 import { isNoFill, toHex } from './color';
-import { findGradient, makeShape, removeGradient, setGradient, shapesIn } from './fabricShapes';
+import { DocumentSwatches, Swatches } from './DocColors';
+import {
+  findGradient,
+  gradientAngle,
+  makeShape,
+  removeGradient,
+  setGradient,
+  setGradientAngle,
+  shapesIn,
+} from './fabricShapes';
 import { GRADIENTS, cssGradient } from './gradients';
-import { QUICK_COLORS, SHAPES, designScale, previewInner } from './shapes';
+import { QUICK_COLORS, SHAPES, cascadeSpot, designScale, previewInner } from './shapes';
 
 /** Color para las próximas figuras (sobrevive al cambiar de herramienta). */
 let nextColor: string = QUICK_COLORS[0];
@@ -43,35 +52,6 @@ function Check({
       />
       <span>{label}</span>
     </label>
-  );
-}
-
-function Swatches({
-  colors,
-  current,
-  labelPrefix,
-  onPick,
-}: {
-  colors: readonly string[];
-  current: string | null;
-  labelPrefix: string;
-  onPick: (c: string) => void;
-}) {
-  return (
-    <div className="grid grid-cols-6 gap-1.5">
-      {colors.map((c) => (
-        <button
-          key={c}
-          type="button"
-          title={c}
-          aria-label={`${labelPrefix} ${c}`}
-          aria-pressed={c === current}
-          onClick={() => onPick(c)}
-          style={{ background: c }}
-          className="aspect-square rounded-lg border border-line p-0 aria-pressed:outline-2 aria-pressed:outline-offset-1 aria-pressed:outline-accent"
-        />
-      ))}
-    </div>
   );
 }
 
@@ -224,6 +204,7 @@ function BackgroundSection() {
           />
           Fondo transparente
         </Button>
+        {grad && <GradientAngle key={String(grad.erData?.gradient)} grad={grad} />}
         <Group label="Degradados">
           <div className="grid grid-cols-3 gap-1.5">
             {GRADIENTS.map((g) => (
@@ -246,6 +227,27 @@ function BackgroundSection() {
         </Group>
       </Stack>
     </Section>
+  );
+}
+
+/** Ángulo del degradado de fondo: se ve en vivo y se guarda un solo paso al soltar. */
+function GradientAngle({ grad }: { grad: PxObject }) {
+  const def = GRADIENTS.find((g) => g.name === grad.erData?.gradient);
+  const [angle, setAngle] = useSynced(gradientAngle(grad, def?.angle));
+  return (
+    <Slider
+      label="Ángulo del degradado"
+      min={0}
+      max={360}
+      step={15}
+      value={angle}
+      format={(v) => `${v}°`}
+      onChange={(v) => {
+        setAngle(v);
+        setGradientAngle(v);
+      }}
+      onCommit={(v) => setGradientAngle(v, true)}
+    />
   );
 }
 
@@ -275,8 +277,12 @@ export function Panel() {
   const addShape = (id: string) => {
     const def = SHAPES.find((s) => s.id === id);
     if (!def) return;
-    const obj = makeShape(def, designScale(editor.width, editor.height) * 0.3, nextColor);
-    editor.add(obj, { center: true, select: true });
+    const scale = designScale(editor.width, editor.height);
+    const obj = makeShape(def, scale * 0.3, nextColor);
+    editor.centerObject(obj, false);
+    obj.set(cascadeSpot({ left: obj.left, top: obj.top }, editor.canvas.getObjects(), scale * 0.03));
+    obj.setCoords();
+    editor.add(obj, { select: true });
   };
 
   const pickQuick = (c: string) => {
@@ -330,7 +336,10 @@ export function Panel() {
         </Grid>
       </Section>
       <Section title="Colores rápidos">
-        <Swatches colors={QUICK_COLORS} current={current} labelPrefix="Color" onPick={pickQuick} />
+        <Stack>
+          <Swatches colors={QUICK_COLORS} current={current} labelPrefix="Color" onPick={pickQuick} />
+          <DocumentSwatches current={has ? toHex(targets[0]?.fill, '') || null : null} onPick={pickQuick} />
+        </Stack>
       </Section>
       {!has && selected}
       <BackgroundSection />

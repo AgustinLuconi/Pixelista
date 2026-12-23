@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { coverCrop, isLightColor, panCrop } from './photofit';
+import type { FabricObject } from 'fabric';
+import { coverCrop, isLightColor, opensOnTap, panCrop } from './photofit';
 
 describe('coverCrop', () => {
   it('una foto apaisada en un marco cuadrado se recorta a los costados, centrada', () => {
@@ -56,5 +57,15 @@ describe('isLightColor', () => {
     expect(isLightColor('#111111')).toBe(false);
     expect(isLightColor('rgba(255,255,255,0.18)')).toBe(false);
     expect(isLightColor(null)).toBe(false);
+  });
+});
+
+describe('opensOnTap', () => {
+  const obj = (erRole?: string) => ({ erRole }) as unknown as FabricObject;
+  it('las celdas del collage se llenan con un toque; los huecos de plantilla, no', () => {
+    expect(opensOnTap(obj('collage-cell'))).toBe(true);
+    expect(opensOnTap(obj('image-slot'))).toBe(false);
+    expect(opensOnTap(obj())).toBe(false);
+    expect(opensOnTap(null)).toBe(false);
   });
 });

@@ -1,0 +1,34 @@
+import { useEffect } from 'react';
+import { uiActions, useUI } from '@/core/store';
+
+const isPhone = () => window.matchMedia('(max-width: 768px)').matches;
+
+/**
+ * Botón "atrás" del celular (y del navegador): cierra el diálogo o el panel abierto en vez de salir de la app.
+ * Al abrir algo se agrega una entrada al historial (una sola por vez); "atrás" la consume y cierra lo de arriba.
+ * Si se cerró con un botón, la entrada queda: el próximo "atrás" no hace nada visible, y el siguiente sale.
+ * Nunca se llama a history.back() por código, para no salir de la app por error.
+ */
+export function useBackButton(): void {
+  useEffect(() => {
+    let pending = false;
+    const onPop = () => {
+      pending = false;
+      const s = useUI.getState();
+      if (s.dialog) uiActions.closeDialog();
+      else if (isPhone() && s.panelOpen) uiActions.setPanelOpen(false);
+    };
+    addEventListener('popstate', onPop);
+    const unsub = useUI.subscribe((s, prev) => {
+      const opened = (!!s.dialog && !prev.dialog) || (isPhone() && s.panelOpen && !prev.panelOpen);
+      if (opened && !pending) {
+        history.pushState({ pixelista: 'overlay' }, '');
+        pending = true;
+      }
+    });
+    return () => {
+      removeEventListener('popstate', onPop);
+      unsub();
+    };
+  }, []);
+}

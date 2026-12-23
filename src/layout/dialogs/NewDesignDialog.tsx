@@ -13,7 +13,9 @@ export function NewDesignDialog() {
   const [h, setH] = useState(first?.h ?? 1080);
   const [bg, setBg] = useState('#ffffff');
   const create = () => {
-    editor.newDesign(clamp(w || 1080, 16, 8000), clamp(h || 1080, 16, 8000), bg || null);
+    editor.newDesign(clamp(w || 1080, 16, 8000), clamp(h || 1080, 16, 8000), bg || null, {
+      keepHistory: true,
+    });
     uiActions.closeDialog();
   };
   return (
@@ -70,7 +72,7 @@ export function NewDesignDialog() {
           onChange={setBg}
         />
       </Field>
-      <Hint>El diseño actual se reemplaza.</Hint>
+      <Hint>El diseño actual se reemplaza. Si te arrepentís, podés deshacer.</Hint>
       <DialogFooter>
         <Button onClick={() => uiActions.closeDialog()}>Cancelar</Button>
         <Button primary onClick={create}>

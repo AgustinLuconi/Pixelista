@@ -4,7 +4,8 @@ import { editor } from '@/core/editor';
 import type { PxObject } from '@/core/types';
 import { BADGES, loadStickerFonts, makeBadge } from './badges';
 import { encodeWhatsApp, MARGIN, STICKER } from './engine';
-import { WHATSAPP_LIMIT } from './webp';
+import { useSticker } from './store';
+import { WHATSAPP_LIMIT, whatsAppSummary } from './webp';
 
 /** Suma el texto abajo del diseño: blanco con borde negro, en Bangers o Anton. */
 export async function addCaption(text: string, font: 'Bangers' | 'Anton'): Promise<void> {
@@ -65,14 +66,13 @@ export async function exportWhatsApp(): Promise<void> {
   try {
     const m = STICKER / Math.max(editor.width, editor.height);
     const rendered = editor.renderToCanvas({ transparent: true, multiplier: Math.min(4, m * 2) });
-    const { blob, quality } = await encodeWhatsApp(rendered);
+    const { blob, quality, variant, ok } = await encodeWhatsApp(rendered);
     b.done();
-    const kb = (blob.size / 1024).toFixed(1).replace('.', ',');
-    await editor.save(blob, 'sticker.webp');
-    editor.toast(
-      `WebP 512 × 512 de ${kb} KB (calidad ${Math.round(quality * 100)} %)`,
-      blob.size < WHATSAPP_LIMIT ? 'ok' : 'err',
-    );
+    const fits = ok && blob.size < WHATSAPP_LIMIT;
+    const text = whatsAppSummary({ size: blob.size, quality, variant, ok: fits });
+    useSticker.setState({ lastExport: { text, ok: fits } });
+    const saved = await editor.save(blob, 'sticker.webp');
+    if (saved) editor.toast(text, fits ? 'ok' : 'err');
   } catch (e) {
     b.done();
     console.error(e);

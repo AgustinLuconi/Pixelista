@@ -319,6 +319,15 @@ export function fitSize(w: number, h: number, maxSide: number): [number, number]
   return [Math.max(1, Math.round(w * s)), Math.max(1, Math.round(h * s))];
 }
 
+const mbText = (bytes: number): string =>
+  (Math.round((bytes / 1048576) * 10) / 10).toFixed(1).replace('.', ',');
+
+/** Texto de la pantalla de espera mientras se descarga el modelo (solo pasa la primera vez). */
+export function downloadLabel(got: number, total: number): string {
+  const of = total > got ? ` de ${mbText(total)}` : '';
+  return `Descargando el modelo de IA: ${mbText(got)}${of} MB. Es solo la primera vez; después va más rápido.`;
+}
+
 /** Texto base64 → bytes. */
 export function decodeBase64(b64: string): Uint8Array<ArrayBuffer> {
   const bin = atob(b64.trim());
@@ -328,9 +337,11 @@ export function decodeBase64(b64: string): Uint8Array<ArrayBuffer> {
 }
 
 /** Mensaje claro para errores de la IA. */
-export function friendlyMessage(raw: string): string {
+export function friendlyMessage(raw: string, { offline = false } = {}): string {
   if (/HTTP|fetch|NetworkError|load/i.test(raw))
-    return 'No se pudo cargar el modelo de IA. Revisá la conexión y probá de nuevo.';
+    return offline
+      ? 'Estás sin conexión. La primera vez hace falta internet para descargar el modelo de IA (unos 4,5 MB).'
+      : 'No se pudo cargar el modelo de IA. Revisá la conexión y probá de nuevo.';
   if (/wasm|WebAssembly|CompileError|memory/i.test(raw))
     return 'Este navegador no pudo iniciar el motor de IA (WebAssembly). Probá con otro navegador o cerrá otras pestañas.';
   return 'No se pudo quitar el fondo.';

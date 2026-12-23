@@ -10,10 +10,20 @@ export interface LayerLike {
   isText?: boolean;
 }
 
+/** Nombres de las capas con un rol propio de Pixelista (marcos, collage, stickers). */
+const ROLE_NAMES: Record<string, string> = {
+  'image-slot': 'Marco para foto',
+  'slot-photo': 'Foto en marco',
+  'collage-cell': 'Celda del collage',
+  'collage-photo': 'Foto del collage',
+  sticker: 'Sticker',
+  'sticker-badge': 'Insignia',
+};
+
 /** Nombre legible de una capa. */
 export function layerName(o: LayerLike): string {
   if (o.erRole === 'bg-gradient') return 'Fondo degradado';
-  if (o.erRole === 'background') return 'Fondo (imagen)';
+  if (o.erRole === 'background') return o.type === 'image' ? 'Fondo (imagen)' : 'Fondo';
   if (o.isText) {
     const words = String(o.text ?? '')
       .trim()
@@ -22,12 +32,41 @@ export function layerName(o: LayerLike): string {
       .join(' ');
     return 'Texto: ' + (words.length > 28 ? words.slice(0, 28) + '…' : words || '(vacío)');
   }
+  const role = o.erRole ? ROLE_NAMES[o.erRole] : undefined;
+  if (role) {
+    const index = o.erData?.index;
+    if (o.erRole?.startsWith('collage') && typeof index === 'number') return `${role} ${index + 1}`;
+    const name = o.erData?.name;
+    if (o.erRole === 'sticker-badge' && typeof name === 'string') return `${role}: ${name}`;
+    return role;
+  }
   if (o.type === 'image') return 'Imagen';
   if (o.type === 'group') return 'Grupo';
   const shape = typeof o.erData?.shape === 'string' ? shapeName(o.erData.shape) : undefined;
   if (shape) return 'Forma: ' + shape;
   if (o.type === 'path' && !o.erData) return 'Dibujo';
   return 'Forma';
+}
+
+/**
+ * Posición final (en la lista de capas, 0 = arriba) de una fila arrastrada.
+ * centers: centro vertical de cada fila en pantalla, en el orden de la lista; y: puntero.
+ */
+export function dropIndex(centers: readonly number[], from: number, y: number): number {
+  let to = 0;
+  centers.forEach((c, i) => {
+    if (i !== from && y > c) to++;
+  });
+  return to;
+}
+
+/** Mueve un elemento de la posición `from` a `to` (devuelve una copia). */
+export function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
+  const out = list.slice();
+  const [item] = out.splice(from, 1);
+  if (item === undefined) return out;
+  out.splice(Math.max(0, Math.min(to, out.length)), 0, item);
+  return out;
 }
 
 export type AlignTarget = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom';

@@ -1,16 +1,18 @@
 // Lógica de "Quitar fondo" sobre el lienzo: recortar, recomponer con los ajustes, fondo nuevo,
 // trazos de pincel y restaurar el original. El panel (Panel.tsx) solo llama a estas funciones.
 import * as fabric from 'fabric';
-import type { FabricImage, FabricObject, Path, TMat2D } from 'fabric';
-import { editor } from '@/core/editor';
+import type { FabricImage, FabricObject, Path } from 'fabric';
+import { editor, isImage } from '@/core/editor';
 import type { PxObject } from '@/core/types';
 import { createCanvas, ctx2d, loadImage, uid } from '@/core/util';
+import { strokeToBitmap } from '@/features/eraser/mask';
 import { fitSize } from '@/lib/ai/mask';
 import { applyMask, blurImage, refineMask } from '@/lib/ai/segment';
 import { services } from '@/services';
 import {
   FILL_ROLE,
   WORK_SIDE,
+  addBgStroke,
   clearCut,
   patchBgData,
   readBgData,
@@ -20,29 +22,52 @@ import {
   type Fill,
   type Refine,
 } from './state';
+import { drawStrokes, encodeStroke, type BgStroke, type BrushMode } from './strokes';
 
+export type { BrushMode } from './strokes';
 export type Img = FabricImage & PxObject;
 type Progress = (fraction: number, label?: string) => void;
-
-export interface Stroke {
-  path: Path2D;
-  /** Escena → píxeles de la máscara de trabajo. */
-  m: TMat2D;
-  width: number;
-  mode: BrushMode;
-}
-export type BrushMode = 'restore' | 'erase';
 
 interface CacheEntry {
   /** Foto original a tamaño real. */
   src: HTMLCanvasElement;
   /** Máscara cruda del modelo, a tamaño de trabajo. */
   mask: HTMLCanvasElement;
-  strokes: Stroke[];
+  /** Huella de erData.originalSrc de la que salió src (cambia con el borrador; deshacer la vuelve atrás). */
+  srcOf: string;
 }
 
-/** Caché por recorte (clave = erData.bgKey). Sobrevive al cambiar de herramienta, no a recargar. */
+/** Huella barata de un dataURL largo. */
+export const srcPrint = (url: string): string => `${url.length}:${url.slice(-64)}`;
+
+/**
+ * Caché por recorte (clave = erData.bgKey): foto y máscara del modelo. Sobrevive al cambiar de herramienta,
+ * no a recargar (ahí se recalcula). Los ajustes y los trazos del pincel NO van acá: están en erData.
+ */
 const cache = new Map<string, CacheEntry>();
+
+/**
+ * erData que corresponde a lo que se ve, guardado antes de un cambio que todavía no se aplicó.
+ * Si el recálculo falla (sin conexión, error del modelo) se vuelve a este estado.
+ */
+const lastGood = new WeakMap<Img, Record<string, unknown> | undefined>();
+const remember = (img: Img) => {
+  if (!lastGood.has(img)) lastGood.set(img, img.erData);
+};
+function rollback(img: Img): void {
+  if (!lastGood.has(img)) return;
+  img.erData = lastGood.get(img);
+  lastGood.delete(img);
+  editor.bumpSelection();
+}
+
+/** Tamaño del bitmap completo de una imagen (sin recorte). */
+function bitmapSize(img: FabricImage): { w: number; h: number } {
+  const e = (img._originalElement ?? img.getElement()) as HTMLImageElement | HTMLCanvasElement | undefined;
+  const w = e instanceof HTMLImageElement ? e.naturalWidth : e?.width;
+  const h = e instanceof HTMLImageElement ? e.naturalHeight : e?.height;
+  return { w: w || img.width, h: h || img.height };
+}
 
 function scaledCopy(src: HTMLCanvasElement | HTMLImageElement, w: number, h: number): HTMLCanvasElement {
   const c = createCanvas(w, h);
@@ -64,7 +89,7 @@ export const findByKey = (key: string): Img | null =>
     .find((o) => o instanceof fabric.FabricImage && bgData(o as Img)?.bgKey === key) as Img | undefined) ??
   null;
 
-const findFill = (key: string): PxObject | null =>
+export const findFill = (key: string): PxObject | null =>
   (editor.canvas
     .getObjects()
     .find((o) => (o as PxObject).erRole === FILL_ROLE && (o as PxObject).erData?.forKey === key) as
@@ -89,31 +114,26 @@ function sourceCanvas(img: Img): { canvas: HTMLCanvasElement; cropped: boolean }
 /** Asegura que haya fuente y máscara en caché (tras recargar la página hay que recalcular). */
 async function ensureCache(data: BgData, onProgress?: Progress): Promise<CacheEntry> {
   const hit = cache.get(data.bgKey);
-  if (hit) return hit;
+  const print = srcPrint(data.originalSrc);
+  if (hit && hit.srcOf === print) return hit;
   const el = await loadImage(data.originalSrc);
   const src = scaledCopy(el, el.naturalWidth, el.naturalHeight);
+  if (hit) {
+    // Otra versión de la misma foto (borrador mágico o deshacer): la máscara del modelo sigue sirviendo.
+    const entry: CacheEntry = { ...hit, src, srcOf: print };
+    cache.set(data.bgKey, entry);
+    return entry;
+  }
   const mask = await services.ai.getMask(src, { onProgress });
-  const entry: CacheEntry = { src, mask: workMask(mask), strokes: [] };
+  const entry: CacheEntry = { src, mask: workMask(mask), srcOf: print };
   cache.set(data.bgKey, entry);
   return entry;
 }
 
-/** Máscara final = máscara refinada + trazos de pincel vigentes en el historial. */
+/** Máscara final = máscara refinada + trazos del pincel guardados en erData. */
 function finalMask(c: CacheEntry, data: BgData): HTMLCanvasElement {
   const m = refineMask(c.mask, refineOptions(data.refine));
-  const n = Math.min(c.strokes.length, data.edits);
-  if (n) {
-    const g = ctx2d(m);
-    g.lineCap = 'round';
-    g.lineJoin = 'round';
-    for (const s of c.strokes.slice(0, n)) {
-      g.setTransform(...s.m);
-      g.strokeStyle = s.mode === 'restore' ? '#ffffff' : '#000000';
-      g.lineWidth = s.width;
-      g.stroke(s.path);
-    }
-    g.setTransform(1, 0, 0, 1, 0, 0);
-  }
+  if (data.strokes.length) drawStrokes(ctx2d(m), data.strokes, m.width, m.height);
   return m;
 }
 
@@ -150,6 +170,8 @@ async function syncFill(img: Img, c: CacheEntry, fill: Fill, key: string): Promi
     obj.set({ ...geo, scaleX: img.getScaledWidth() / obj.width, scaleY: img.getScaledHeight() / obj.height });
   }
   const px = obj as PxObject;
+  // El fondo sigue al sujeto (ver followSubjects): no se elige ni se mueve solo.
+  obj.set({ selectable: false, evented: false });
   px.erRole = FILL_ROLE;
   px.erData = { forKey: key };
   const idx = editor.canvas.getObjects().indexOf(img);
@@ -162,16 +184,23 @@ async function syncFill(img: Img, c: CacheEntry, fill: Fill, key: string): Promi
 export async function recompose(img: Img): Promise<void> {
   const data = bgData(img);
   if (!data) return;
-  const b = needsModel(img) ? editor.busy('Preparando…') : null;
+  const b = needsModel(img) ? editor.busy('Preparando el recorte…') : null;
   try {
     const c = await ensureCache(data, (f, t) => b?.update(f, t));
     const out = applyMask(c.src, finalMask(c, data));
+    // Mismo tamaño de bitmap: se conserva el recorte que se le haya hecho a la foto (Ajustes > Recortar).
+    const size = bitmapSize(img);
+    const keepCrop = size.w === out.width && size.h === out.height;
     await editor.batchAsync(async () => {
-      await editor.replaceImageElement(img, out);
+      await editor.replaceImageElement(img, out, { keepCrop });
       await syncFill(img, c, data.fill, data.bgKey);
     });
+    lastGood.delete(img);
     editor.commit();
     editor.bumpSelection();
+  } catch (e) {
+    rollback(img);
+    throw e;
   } finally {
     b?.done();
   }
@@ -184,12 +213,13 @@ export async function cut(img: Img): Promise<number> {
   const first = !services.ai.isSegmentationReady();
   const b = editor.busy(first ? 'Descargando el modelo de IA (solo la primera vez)…' : 'Quitando el fondo…');
   const t0 = performance.now();
+  const before = img.erData;
+  const key = uid('bg');
   try {
     const { canvas: src, cropped } = sourceCanvas(img);
     const originalSrc = cropped ? src.toDataURL('image/png') : img.getSrc();
     const mask = await services.ai.getMask(src, { onProgress: (f, t) => b.update(f, t) });
-    const key = uid('bg');
-    cache.set(key, { src, mask: workMask(mask), strokes: [] });
+    cache.set(key, { src, mask: workMask(mask), srcOf: srcPrint(originalSrc) });
     img.erData = startCut(img.erData, key, originalSrc);
     b.update(1, 'Recortando…');
     await recompose(img);
@@ -199,6 +229,11 @@ export async function cut(img: Img): Promise<number> {
     const ms = Math.round(performance.now() - t0);
     console.info(`[bg-remove] listo en ${ms} ms`);
     return ms;
+  } catch (e) {
+    cache.delete(key);
+    img.erData = before;
+    editor.bumpSelection();
+    throw e;
   } finally {
     b.done();
   }
@@ -208,24 +243,55 @@ export async function cut(img: Img): Promise<number> {
 export async function restoreOriginal(img: Img): Promise<void> {
   const data = bgData(img);
   if (!data) return;
+  const el = await loadImage(data.originalSrc);
+  const size = bitmapSize(img);
+  // Mismo tamaño que el recorte: se conserva el recorte de la foto (Ajustes > Recortar), si lo tiene.
+  const keepCrop = size.w === el.naturalWidth && size.h === el.naturalHeight;
   await editor.batchAsync(async () => {
     const f = findFill(data.bgKey);
     if (f) editor.canvas.remove(f);
     img.erData = clearCut(img.erData);
-    await editor.replaceImageElement(img, data.originalSrc);
+    await editor.replaceImageElement(img, data.originalSrc, { keepCrop });
   });
   editor.commit();
   editor.bumpSelection();
 }
 
+/** Foto original (sin recortar) de una imagen con el fondo quitado, como canvas. null si no está recortada. */
+export async function originalCanvas(img: Img): Promise<HTMLCanvasElement | null> {
+  const data = bgData(img);
+  if (!data) return null;
+  const el = await loadImage(data.originalSrc);
+  return scaledCopy(el, el.naturalWidth, el.naturalHeight);
+}
+
+/**
+ * Cambia la foto original de un recorte (por ejemplo, después del borrador mágico) y vuelve a recortar con la
+ * misma máscara, ajustes y trazos. Así cambiar después un ajuste de Quitar fondo no pierde ese cambio.
+ * Un solo paso del historial.
+ */
+export async function replaceOriginal(img: Img, original: HTMLCanvasElement): Promise<void> {
+  const data = bgData(img);
+  if (!data) return;
+  remember(img);
+  const url = original.toDataURL('image/png');
+  const hit = cache.get(data.bgKey);
+  // La máscara del modelo sigue sirviendo: solo cambió el contenido, no el sujeto.
+  if (hit) cache.set(data.bgKey, { ...hit, src: original, srcOf: srcPrint(url) });
+  img.erData = { ...img.erData, originalSrc: url };
+  await recompose(img);
+}
+
 /** Guarda un ajuste del borde en erData (después hay que llamar a recompose). */
 export function patchRefine(img: Img, patch: Partial<Refine>): void {
+  remember(img);
   img.erData = patchBgData(img.erData, 'refine', patch);
   editor.bumpSelection();
 }
 
 /** Guarda un ajuste del fondo nuevo en erData (después hay que llamar a refreshFill). */
 export function patchFill(img: Img, patch: Partial<Fill>): void {
+  remember(img);
   img.erData = patchBgData(img.erData, 'fill', patch);
   editor.bumpSelection();
 }
@@ -234,12 +300,16 @@ export function patchFill(img: Img, patch: Partial<Fill>): void {
 export async function refreshFill(img: Img): Promise<void> {
   const data = bgData(img);
   if (!data) return;
-  const b = needsModel(img) ? editor.busy('Preparando…') : null;
+  const b = needsModel(img) ? editor.busy('Preparando el recorte…') : null;
   try {
     const c = await ensureCache(data, (f, t) => b?.update(f, t));
     await editor.batchAsync(() => syncFill(img, c, data.fill, data.bgKey));
+    lastGood.delete(img);
     editor.commit();
     editor.bumpSelection();
+  } catch (e) {
+    rollback(img);
+    throw e;
   } finally {
     b?.done();
   }
@@ -258,37 +328,78 @@ export function previewFillColor(img: Img, color: string): void {
 
 // ---------- pincel ----------
 
-/** Convierte los comandos de un trazo de Fabric en un Path2D (coordenadas de escena). */
-function toPath2D(path: Path): Path2D {
-  const p2d = new Path2D();
-  for (const cmd of path.path) {
-    const [t, ...a] = cmd as unknown as [string, ...number[]];
-    const n = a as number[];
-    if (t === 'M') p2d.moveTo(n[0]!, n[1]!);
-    else if (t === 'L') p2d.lineTo(n[0]!, n[1]!);
-    else if (t === 'Q') p2d.quadraticCurveTo(n[0]!, n[1]!, n[2]!, n[3]!);
-    else if (t === 'C') p2d.bezierCurveTo(n[0]!, n[1]!, n[2]!, n[3]!, n[4]!, n[5]!);
-  }
-  return p2d;
+/**
+ * Convierte un trazo del pincel de Fabric (coordenadas del diseño) en un trazo para guardar, relativo a la
+ * foto: tiene en cuenta posición, escala, giro, espejo y recorte. null si el trazo está vacío.
+ */
+export function strokeFromPath(img: Img, path: Path, mode: BrushMode): BgStroke | null {
+  // Espacio propio del trazo → píxeles del bitmap (misma cuenta que el borrador mágico).
+  const m = strokeToBitmap(img, path);
+  const scale = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
+  const { w, h } = bitmapSize(img);
+  return encodeStroke(path.path, m, path.pathOffset, w, h, path.strokeWidth * scale, mode, WORK_SIDE);
 }
 
-/** Suma un trazo de pincel (Recuperar o Borrar) al recorte y recompone. */
-export async function addStroke(img: Img, path: Path, mode: BrushMode): Promise<void> {
-  const data = bgData(img);
-  if (!data) return;
-  const c = await ensureCache(data);
-  // Escena → píxeles de la máscara: inversa de la transformación de la imagen, luego centro y escala.
-  const inv = fabric.util.invertTransform(img.calcTransformMatrix());
-  const k = c.mask.width / img.width;
-  const m = fabric.util.multiplyTransformMatrices(
-    [k, 0, 0, k, (img.width / 2) * k, (img.height / 2) * k],
-    inv,
-  );
-  c.strokes.length = Math.min(c.strokes.length, data.edits); // descarta trazos deshechos
-  c.strokes.push({ path: toPath2D(path), m, width: path.strokeWidth, mode });
-  img.erData = { ...img.erData, edits: c.strokes.length };
+/** Suma un trazo de pincel (Recuperar o Borrar) al recorte y recompone (un paso del historial). */
+export async function addStroke(img: Img, stroke: BgStroke): Promise<void> {
+  if (!bgData(img)) return;
+  remember(img);
+  img.erData = addBgStroke(img.erData, stroke);
   await recompose(img);
 }
 
 export const brushColor = (mode: BrushMode): string =>
   mode === 'restore' ? 'rgba(61,220,151,.55)' : 'rgba(255,79,123,.55)';
+
+// ---------- el fondo nuevo sigue al sujeto ----------
+
+const GEO_KEYS = ['left', 'top', 'angle', 'originX', 'originY', 'flipX', 'flipY', 'skewX', 'skewY'] as const;
+
+/** Antes de dibujar, cada fondo nuevo copia posición, tamaño y giro de su sujeto (si se movió). */
+function followSubjects(): void {
+  const objs = editor.canvas.getObjects() as PxObject[];
+  const fills = objs.filter((o) => o.erRole === FILL_ROLE);
+  if (!fills.length) return;
+  for (const f of fills) {
+    const key = f.erData?.forKey;
+    const img = objs.find((o) => isImage(o) && o.erRole !== FILL_ROLE && bgData(o)?.bgKey === key);
+    if (!img) continue;
+    const next: Record<string, unknown> = {};
+    for (const k of GEO_KEYS) if (f[k] !== img[k]) next[k] = img[k];
+    const sx = img.getScaledWidth() / (f.width || 1);
+    const sy = img.getScaledHeight() / (f.height || 1);
+    if (Math.abs(f.scaleX - sx) > 1e-6) next.scaleX = sx;
+    if (Math.abs(f.scaleY - sy) > 1e-6) next.scaleY = sy;
+    if (Object.keys(next).length) {
+      f.set(next);
+      f.setCoords();
+    }
+  }
+}
+
+/** Quita los fondos nuevos cuyo sujeto ya no está (por ejemplo, si se borró la foto). */
+function removeOrphans(): void {
+  const objs = editor.canvas.getObjects() as PxObject[];
+  const keys = new Set(objs.map((o) => (isImage(o) ? bgData(o)?.bgKey : undefined)).filter(Boolean));
+  const orphans = objs.filter((o) => o.erRole === FILL_ROLE && !keys.has(o.erData?.forKey as string));
+  if (!orphans.length) return;
+  // Sin guardar un paso aparte: el próximo paso del historial ya no los tiene.
+  editor.batch(() => orphans.forEach((o) => editor.canvas.remove(o)));
+  editor.canvas.requestRenderAll();
+}
+
+let watching = false;
+/** Se registra una sola vez al importar la herramienta (funciona aunque el panel esté cerrado). */
+export function watchFills(): void {
+  if (watching) return;
+  watching = true;
+  let hooked = false;
+  editor.on('change', () => {
+    if (!editor.mounted) return;
+    if (!hooked) {
+      hooked = true;
+      editor.canvas.on('before:render', followSubjects);
+    }
+    removeOrphans();
+  });
+}

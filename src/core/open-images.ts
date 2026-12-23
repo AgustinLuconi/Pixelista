@@ -11,15 +11,23 @@ export async function openImages(files: File[]): Promise<void> {
     if (first && !editor.canvas.getObjects().length) {
       const url = await editor.toDataURL(first);
       const i = await loadImage(url);
-      editor.newDesign(i.naturalWidth, i.naturalHeight, null);
-      await editor.addImage(url, { fit: 'none', props: { left: 0, top: 0 } });
-      for (const f of rest) await editor.addImage(f);
+      // El diseño toma el tamaño de la foto. Todo junto es un solo paso de deshacer.
+      await editor.batchAsync(async () => {
+        editor.newDesign(i.naturalWidth, i.naturalHeight, null, { keepHistory: true });
+        await editor.addImage(url, { fit: 'none', props: { left: 0, top: 0 } });
+        for (const f of rest) await editor.addImage(f);
+      });
+      editor.commit();
     } else {
-      for (const f of imgs) await editor.addImage(f);
+      await editor.batchAsync(async () => {
+        for (const f of imgs) await editor.addImage(f);
+      });
+      editor.commit();
     }
   } catch (e) {
     console.error(e);
-    editor.toast('No se pudo abrir la imagen', 'err');
+    editor.commit();
+    editor.toast('No se pudo abrir la imagen. Probá con un JPG, PNG o WebP.', 'err');
   } finally {
     b.done();
   }

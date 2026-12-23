@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isLight, isNoFill, toHex } from './color';
+import { documentPalette, isLight, isNoFill, toHex } from './color';
 
 describe('colores', () => {
   it('convierte a #rrggbb', () => {
@@ -24,5 +24,28 @@ describe('colores', () => {
     expect(isLight('rgba(0,0,0,0.1)')).toBe(true);
     expect(isLight('#111111')).toBe(false);
     expect(isLight(undefined)).toBe(false);
+  });
+});
+
+describe('paleta del diseño', () => {
+  it('junta colores sin repetir, los más usados primero', () => {
+    expect(
+      documentPalette([
+        '#FF0000',
+        'rgb(0,0,255)',
+        '#ff0000',
+        null,
+        '',
+        'transparent',
+        'rgba(0,0,0,0)',
+        7,
+        '#00f',
+      ]),
+    ).toEqual(['#ff0000', '#0000ff']);
+  });
+
+  it('a igual cantidad respeta el orden de aparición y corta en el máximo', () => {
+    expect(documentPalette(['#111111', '#222222', '#333333'], 2)).toEqual(['#111111', '#222222']);
+    expect(documentPalette(['no-es-color', '#abc'])).toEqual(['#aabbcc']);
   });
 });

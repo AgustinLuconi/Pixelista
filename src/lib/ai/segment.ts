@@ -8,6 +8,7 @@
 import { assetUrl, MODELS_AS_BASE64, modelUrl } from '@/core/assets';
 import { createCanvas, ctx2d } from '@/core/util';
 import type { FromWorker, SegmentRequest, SegmentResult, ToWorker } from '@/workers/segment.worker';
+import { UserFacingError } from './errors';
 import {
   MODEL_SIZE,
   blurRGBAInPlace,
@@ -148,7 +149,7 @@ export async function getMask(
   { onProgress, guided = true }: AIProgress & { guided?: boolean } = {},
 ): Promise<HTMLCanvasElement> {
   const [w, h] = srcSize(source);
-  if (!w || !h) throw new Error('La imagen está vacía');
+  if (!w || !h) throw new UserFacingError('La imagen está vacía');
   const report = (f: number, label?: string) => onProgress?.(f, label);
   let guide: SegmentRequest['guide'] = null;
   if (guided) {
@@ -167,7 +168,10 @@ export async function getMask(
     r = await runSegmentation(req, report);
   } catch (e) {
     console.error('[segment]', e);
-    throw new Error(friendlyMessage(String((e as Error | null)?.message ?? e)), { cause: e });
+    const raw = String((e as Error | null)?.message ?? e);
+    // Sin conexión solo importa si el modelo todavía no se había cargado.
+    const offline = !modelReady && typeof navigator !== 'undefined' && navigator.onLine === false;
+    throw new UserFacingError(friendlyMessage(raw, { offline }), { cause: e });
   }
   modelReady = true;
   const small = createCanvas(r.width, r.height);
@@ -194,14 +198,20 @@ export function maskToAlpha(mask: HTMLCanvasElement, w = mask.width, h = mask.he
   return c;
 }
 
-/** Aplica una máscara (de cualquier tamaño, se estira) a la fuente: canvas con transparencia. */
+/**
+ * Aplica una máscara (de cualquier tamaño, se estira) a la fuente: canvas con transparencia.
+ * La máscara se pasa a alfa en su propio tamaño y después se estira con suavizado: con fotos grandes
+ * (por ejemplo 4000 px) evita recorrer millones de píxeles en el hilo principal.
+ */
 export function applyMask(source: Source, mask: HTMLCanvasElement): HTMLCanvasElement {
   const [w, h] = srcSize(source);
   const out = createCanvas(w, h);
   const g = ctx2d(out);
   g.drawImage(source, 0, 0, w, h);
   g.globalCompositeOperation = 'destination-in';
-  g.drawImage(maskToAlpha(mask, w, h), 0, 0);
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(maskToAlpha(mask), 0, 0, w, h);
   g.globalCompositeOperation = 'source-over';
   return out;
 }

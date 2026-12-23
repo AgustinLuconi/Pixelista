@@ -7,6 +7,7 @@ import { editor, type ImageSource } from '@/core/editor';
 import type { PxObject } from '@/core/types';
 import { fitPhoto, frameGeometry, isFramedPhoto, photoOf, placeInFrame, type Frame } from '@/lib/photofit';
 import {
+  assignCells,
   cellRects,
   DEFAULT_LAYOUT,
   defaultSettings,
@@ -129,15 +130,20 @@ export function build(st: CollageState): number {
       cell.setCoords();
     });
     if (!reuse) c.insertAt(0, ...cells);
-    // Fotos: cada una a su celda (por orden); las que sobran se quitan.
+    // Fotos: cada una se queda en su celda (si el diseño nuevo la tiene); las demás van a celdas libres.
     const kept: FabricObject[] = [];
+    const slots = assignCells(
+      photos.map((p) => Number((p as PxObject).erData?.index ?? 0)),
+      cells.length,
+    );
     photos.forEach((p, i) => {
-      const cell = cells[i];
-      if (!cell || !isFramedPhoto(p)) {
+      const k = slots[i];
+      const cell = k == null ? undefined : cells[k];
+      if (k == null || !cell || !isFramedPhoto(p)) {
         dropped++;
         return;
       }
-      p.erData = { ...p.erData, index: i, frameId: cell.id ?? '' };
+      p.erData = { ...p.erData, index: k, frameId: cell.id ?? '' };
       fitPhoto(p, frameGeometry(cell));
       kept.push(p);
     });
@@ -223,4 +229,28 @@ export async function addPhotos(files: ImageSource[]): Promise<void> {
     editor.bumpSelection();
     b.done();
   }
+}
+
+/**
+ * Intercambia las fotos de dos celdas (si una está vacía, la foto se muda). Cada foto se vuelve a
+ * encuadrar centrada en su celda nueva. Guarda el paso.
+ */
+export function swapCells(a: Cell, b: Cell): void {
+  if (a === b) return;
+  const pa = photoOf(a);
+  const pb = photoOf(b);
+  if (!pa && !pb) return;
+  const moveTo = (p: NonNullable<typeof pa>, cell: Cell) => {
+    p.erData = { ...p.erData, frameId: cell.id ?? '', index: cellData(cell).index, cx: 0.5, cy: 0.5 };
+    fitPhoto(p, frameGeometry(cell));
+  };
+  editor.batch(() => {
+    if (pa) moveTo(pa, b);
+    if (pb) moveTo(pb, a);
+  });
+  const c = editor.canvas;
+  if (pa) c.setActiveObject(pa);
+  c.requestRenderAll();
+  editor.commit();
+  editor.bumpSelection();
 }

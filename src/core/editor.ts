@@ -3,6 +3,8 @@
 import * as fabric from 'fabric';
 import type { FabricImage, FabricObject, TFiller } from 'fabric';
 import { History } from './history';
+import { adaptBox } from './resize';
+import { snapBox } from './snap';
 import { uiActions, useUI } from './store';
 import type { DesignData, ImageFormat, PxObject } from './types';
 import { canvasToBlob, createCanvas, ctx2d, debounce, fileToDataURL, loadImage } from './util';
@@ -37,6 +39,10 @@ class Editor {
   autoFit = true;
   private history = new History<DesignData>(emptyDesign(1080, 1080));
   private suspend = 0;
+  /** Deshacer/rehacer en cola: cada restauración espera a la anterior (si no, dos clics rápidos se pisan). */
+  private historyQueue: Promise<void> = Promise.resolve();
+  /** Objetos copiados con Ctrl+C (como JSON, para pegarlos aunque cambie el diseño). */
+  private clipboard: Record<string, unknown>[] = [];
   private stage: HTMLElement | null = null;
   private listeners = new Map<EditorEvent, Set<(detail: unknown) => void>>();
 
@@ -89,6 +95,7 @@ class Editor {
       if (!(e.target as PxObject | undefined)?.excludeFromHistory) autoCommit();
     });
     c.on('text:editing:exited', autoCommit);
+    this.installSnapping(c);
     const sel = () => {
       this.bumpSelection();
       this.emit('selection', c.getActiveObject() ?? null);
@@ -104,6 +111,55 @@ class Editor {
     this.applySize();
     this.history.reset(this.serialize());
     this.fit();
+  }
+
+  /** Imán al centro y a los bordes del diseño al arrastrar, con líneas guía (Alt lo desactiva). */
+  private installSnapping(c: fabric.Canvas): void {
+    let guides: { x: number[]; y: number[] } = { x: [], y: [] };
+    c.on('object:moving', (e) => {
+      const o = e.target;
+      const ev = e.e as MouseEvent | undefined;
+      // Las fotos dentro de un marco se arrastran para encuadrarlas: ahí no hay imán.
+      const framed = /-photo$/.test((o as PxObject | undefined)?.erRole ?? '');
+      if (!o || ev?.altKey || framed) {
+        guides = { x: [], y: [] };
+        return;
+      }
+      const r = o.getBoundingRect();
+      // Tolerancia de unos 8 px en pantalla, sea cual sea el zoom.
+      const s = snapBox(r, { w: this.width, h: this.height }, 8 / this.zoom);
+      if (s.dx || s.dy) {
+        o.set({ left: o.left + s.dx, top: o.top + s.dy });
+        o.setCoords();
+      }
+      guides = { x: s.guidesX, y: s.guidesY };
+    });
+    const clear = () => {
+      if (!guides.x.length && !guides.y.length) return;
+      guides = { x: [], y: [] };
+      c.requestRenderAll();
+    };
+    c.on('mouse:up', clear);
+    c.on('selection:cleared', clear);
+    c.on('after:render', ({ ctx }) => {
+      if (ctx !== c.getContext() || (!guides.x.length && !guides.y.length)) return;
+      const z = this.zoom;
+      ctx.save();
+      ctx.strokeStyle = '#ff4f7b';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      for (const x of guides.x) {
+        ctx.moveTo(Math.round(x * z) + 0.5, 0);
+        ctx.lineTo(Math.round(x * z) + 0.5, this.height * z);
+      }
+      for (const y of guides.y) {
+        ctx.moveTo(0, Math.round(y * z) + 0.5);
+        ctx.lineTo(this.width * z, Math.round(y * z) + 0.5);
+      }
+      ctx.stroke();
+      ctx.restore();
+    });
   }
 
   // ---------- eventos ----------
@@ -138,7 +194,12 @@ class Editor {
 
   // ---------- tamaño y zoom ----------
   /** Empieza un diseño en blanco. background: color CSS o null (transparente). */
-  newDesign(w: number, h: number, background: string | null = '#ffffff'): void {
+  newDesign(
+    w: number,
+    h: number,
+    background: string | null = '#ffffff',
+    { keepHistory = false }: { keepHistory?: boolean } = {},
+  ): void {
     this.batch(() => {
       this.canvas.clear();
       this.canvas.backgroundColor = background ?? '';
@@ -146,21 +207,29 @@ class Editor {
       this.height = Math.round(h);
       this.applySize();
     });
-    this.history.reset(this.serialize());
     this.fit();
-    this.changed('new');
+    if (keepHistory) {
+      // El diseño anterior queda en el historial: "Nuevo" se puede deshacer.
+      this.commit();
+    } else {
+      this.history.reset(this.serialize());
+      this.changed('new');
+    }
     this.bumpSelection();
   }
 
   /** Cambia el tamaño del diseño sin borrar objetos (opcionalmente reescala el contenido). */
   resize(w: number, h: number, { scaleContent = false } = {}): void {
-    const sx = w / this.width;
-    const sy = h / this.height;
     this.batch(() => {
       if (scaleContent) {
-        const s = Math.min(sx, sy);
+        const from = { w: this.width, h: this.height };
+        const to = { w, h };
         for (const o of this.canvas.getObjects()) {
-          o.set({ left: o.left * sx, top: o.top * sy, scaleX: o.scaleX * s, scaleY: o.scaleY * s });
+          const c = o.getCenterPoint();
+          const r = o.getBoundingRect();
+          const { cx, cy, scale } = adaptBox({ cx: c.x, cy: c.y, w: r.width, h: r.height }, from, to);
+          o.set({ scaleX: o.scaleX * scale, scaleY: o.scaleY * scale });
+          o.setPositionByOrigin(new fabric.Point(cx, cy), 'center', 'center');
           o.setCoords();
         }
       }
@@ -181,8 +250,26 @@ class Editor {
   }
 
   setZoom(z: number): void {
-    this.zoom = Math.min(8, Math.max(0.05, z));
+    this.zoom = Math.min(8, Math.max(0.05, z)); // mismos límites que layout/zoom.ts
     this.applySize();
+  }
+
+  /** Zoom manteniendo fijo el punto de la pantalla (x, y) (rueda con Ctrl, pellizco). Sin punto: centro del área. */
+  zoomAt(z: number, x?: number, y?: number): void {
+    const st = this.stage;
+    const paper = this._canvas?.wrapperEl;
+    if (!st || !paper) return this.setZoom(z);
+    const sr = st.getBoundingClientRect();
+    const cx = x ?? sr.left + sr.width / 2;
+    const cy = y ?? sr.top + sr.height / 2;
+    const before = paper.getBoundingClientRect();
+    const px = (cx - before.left) / this.zoom;
+    const py = (cy - before.top) / this.zoom;
+    this.autoFit = false;
+    this.setZoom(z);
+    const after = paper.getBoundingClientRect();
+    st.scrollLeft += after.left + px * this.zoom - cx;
+    st.scrollTop += after.top + py * this.zoom - cy;
   }
 
   /** Ajusta el zoom para que el diseño entre en el área visible. */
@@ -231,13 +318,23 @@ class Editor {
     if (this.history.push(this.serialize())) this.changed('commit');
   }
 
-  async undo(): Promise<void> {
-    const s = this.history.undo();
-    if (s) await this.restore(s);
+  undo(): Promise<void> {
+    return this.queueHistory(() => this.history.undo());
   }
-  async redo(): Promise<void> {
-    const s = this.history.redo();
-    if (s) await this.restore(s);
+  redo(): Promise<void> {
+    return this.queueHistory(() => this.history.redo());
+  }
+  private queueHistory(step: () => DesignData | null): Promise<void> {
+    const run = async () => {
+      // Un texto a medio escribir se guarda antes de deshacer, para no perderlo.
+      const a = this._canvas?.getActiveObject() as
+        { isEditing?: boolean; exitEditing?: () => void } | undefined;
+      if (a?.isEditing) a.exitEditing?.();
+      const s = step();
+      if (s) await this.restore(s);
+    };
+    this.historyQueue = this.historyQueue.then(run, run).catch((e: unknown) => console.error(e));
+    return this.historyQueue;
   }
 
   serialize(): DesignData {
@@ -350,7 +447,11 @@ class Editor {
     const crop = { cropX: imgObj.cropX, cropY: imgObj.cropY, width: imgObj.width, height: imgObj.height };
     await imgObj.setSrc(url);
     if (keepCrop) imgObj.set({ ...crop, scaleX: visW / crop.width, scaleY: visH / crop.height });
-    else imgObj.set({ scaleX: visW / el.naturalWidth, scaleY: visH / el.naturalHeight, cropX: 0, cropY: 0 });
+    else {
+      // Sin estirar: si la foto nueva tiene otra proporción, entra en la caja de la anterior.
+      const sc = Math.min(visW / el.naturalWidth, visH / el.naturalHeight);
+      imgObj.set({ scaleX: sc, scaleY: sc, cropX: 0, cropY: 0 });
+    }
     imgObj.setPositionByOrigin(center, 'center', 'center');
     if (keepFilters && imgObj.filters.length) imgObj.applyFilters();
     imgObj.setCoords();
@@ -382,7 +483,7 @@ class Editor {
   }
 
   deleteSelection(): void {
-    const objs = this.canvas.getActiveObjects();
+    const objs = this.canvas.getActiveObjects().filter((o) => !isLocked(o));
     if (!objs.length) return;
     this.batch(() => {
       objs.forEach((o) => this.canvas.remove(o));
@@ -390,6 +491,98 @@ class Editor {
     });
     this.canvas.requestRenderAll();
     this.commit();
+  }
+
+  /** Selecciona todos los objetos que se pueden mover (Ctrl+A). */
+  selectAll(): void {
+    const objs = this.canvas
+      .getObjects()
+      .filter((o) => o.selectable !== false && o.evented !== false && o.visible && !o.excludeFromExport);
+    if (!objs.length) return;
+    this.canvas.discardActiveObject();
+    const sel = objs.length === 1 ? objs[0]! : new fabric.ActiveSelection(objs, { canvas: this.canvas });
+    this.canvas.setActiveObject(sel);
+    this.canvas.requestRenderAll();
+  }
+
+  /** Copia la selección (Ctrl+C). Devuelve cuántos objetos se copiaron. */
+  async copySelection(): Promise<number> {
+    const objs = this.canvas.getActiveObjects().filter((o) => !isLocked(o));
+    const out: Record<string, unknown>[] = [];
+    for (const o of objs) {
+      // Dentro de una selección múltiple las coordenadas son relativas al grupo: se clona para obtener las absolutas.
+      const clone = (await o.clone(CUSTOM_PROPS)) as FabricObject;
+      if (o.group) {
+        const m = o.calcTransformMatrix();
+        const d = fabric.util.qrDecompose(m);
+        clone.set({ flipX: o.flipX, flipY: o.flipY, scaleX: d.scaleX, scaleY: d.scaleY, angle: d.angle });
+        clone.setPositionByOrigin(new fabric.Point(d.translateX, d.translateY), 'center', 'center');
+      }
+      out.push(clone.toObject(CUSTOM_PROPS) as Record<string, unknown>);
+    }
+    if (out.length) this.clipboard = out;
+    return out.length;
+  }
+
+  get hasClipboard(): boolean {
+    return this.clipboard.length > 0;
+  }
+
+  /** Pega lo copiado con Ctrl+C, corrido un poco, y lo deja seleccionado (un solo paso de deshacer). */
+  async paste(): Promise<void> {
+    if (!this.clipboard.length) return;
+    const objs = (await fabric.util.enlivenObjects(this.clipboard)) as FabricObject[];
+    this.batch(() => {
+      for (const o of objs) {
+        o.set({ left: o.left + 24, top: o.top + 24 });
+        (o as PxObject).id = undefined;
+        o.setCoords();
+        this.canvas.add(o);
+      }
+    });
+    // La próxima vez se pega un poco más corrido, como en Canva.
+    this.clipboard = this.clipboard.map((o) => ({
+      ...o,
+      left: Number(o.left ?? 0) + 24,
+      top: Number(o.top ?? 0) + 24,
+    }));
+    this.canvas.discardActiveObject();
+    const sel = objs.length === 1 ? objs[0]! : new fabric.ActiveSelection(objs, { canvas: this.canvas });
+    this.canvas.setActiveObject(sel);
+    this.canvas.requestRenderAll();
+    this.commit();
+    this.bumpSelection();
+  }
+
+  /** Gira lo seleccionado 90° sobre su centro (un paso de deshacer). */
+  rotateSelection(deg = 90): void {
+    const a = this.getActive();
+    if (!a || a.lockRotation) return;
+    a.rotate((((a.angle + deg) % 360) + 360) % 360);
+    a.setCoords();
+    this.canvas.requestRenderAll();
+    this.commit();
+    this.bumpSelection();
+  }
+
+  /** Sube o baja una capa lo seleccionado, sin pasar por debajo de un fondo bloqueado. */
+  moveLayer(dir: 'up' | 'down'): void {
+    const objs = this.canvas.getActiveObjects();
+    if (!objs.length) return;
+    const all = this.canvas.getObjects();
+    const idx = (o: FabricObject) => this.canvas.getObjects().indexOf(o);
+    const order = objs.slice().sort((a, b) => (dir === 'up' ? idx(b) - idx(a) : idx(a) - idx(b)));
+    if (dir === 'down') {
+      const below = all[Math.min(...objs.map(idx)) - 1];
+      if (!below || isLocked(below)) return;
+    }
+    for (const o of order) {
+      if (dir === 'up') this.canvas.bringObjectForward(o);
+      else this.canvas.sendObjectBackwards(o);
+    }
+    this.canvas.requestRenderAll();
+    this.commit();
+    this.bumpSelection();
   }
 
   async duplicateSelection(): Promise<void> {
@@ -504,6 +697,11 @@ class Editor {
   busy(label?: string) {
     return uiActions.busy(label);
   }
+}
+
+/** Capa bloqueada desde el panel Capas (o fondo de plantilla): no se borra ni se copia. */
+export function isLocked(o: FabricObject): boolean {
+  return o.selectable === false;
 }
 
 export function isImage(o: FabricObject | null | undefined): o is FabricImage & PxObject {

@@ -1,5 +1,5 @@
 // Piezas de interfaz para los paneles de herramientas. Todas en español y con objetivos táctiles de 38-44 px.
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { cx } from './cx';
 import { Icon, type IconName } from './icons';
 
@@ -173,16 +173,31 @@ export function ColorField({
   onChange?: (v: string) => void;
   onCommit?: (v: string) => void;
 }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const commitRef = useRef(onCommit);
+  useEffect(() => {
+    commitRef.current = onCommit;
+  });
+  // El evento "change" nativo llega al cerrar el selector de color (React solo expone "input" como onChange).
+  // Así cada color elegido es un paso de deshacer, sin esperar a que el campo pierda el foco.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fire = () => commitRef.current?.(el.value);
+    el.addEventListener('change', fire);
+    return () => el.removeEventListener('change', fire);
+  }, []);
   return (
     <Field label={label}>
       <input
+        ref={ref}
         type="color"
         className="h-[38px] w-full rounded-lg border border-line bg-panel2 p-0.5"
         value={value}
         onChange={(e) => {
           onChange?.(e.target.value);
         }}
-        onBlur={(e) => onCommit?.(e.target.value)}
+        onBlur={(e) => commitRef.current?.(e.target.value)}
       />
     </Field>
   );
@@ -268,37 +283,33 @@ export function Chips<T extends string>({
   );
 }
 
-/** Botón que abre el selector de archivos. */
+/** Botón que abre el selector de archivos. Es un <button> real: se puede usar con teclado. */
 export function FileButton({
   children,
   onFiles,
   accept = 'image/*',
   multiple = false,
   primary = false,
+  block = true,
 }: {
   children: ReactNode;
   onFiles: (files: File[]) => void;
   accept?: string;
   multiple?: boolean;
   primary?: boolean;
+  block?: boolean;
 }) {
-  const id = useId();
+  const ref = useRef<HTMLInputElement>(null);
   return (
-    <label
-      htmlFor={id}
-      className={cx(
-        'inline-flex min-h-[38px] w-full cursor-pointer items-center justify-center gap-2 rounded-[9px] border px-3.5 font-semibold',
-        primary
-          ? 'border-accent bg-accent text-white hover:brightness-110'
-          : 'border-line bg-panel2 hover:border-[#44444f]',
-      )}
-    >
-      <Icon name="upload" />
-      {children}
+    <>
+      <Button primary={primary} block={block} icon="upload" onClick={() => ref.current?.click()}>
+        {children}
+      </Button>
       <input
-        id={id}
+        ref={ref}
         type="file"
         hidden
+        tabIndex={-1}
         accept={accept}
         multiple={multiple}
         onChange={(e) => {
@@ -307,7 +318,7 @@ export function FileButton({
           if (files.length) onFiles(files);
         }}
       />
-    </label>
+    </>
   );
 }
 
@@ -346,10 +357,12 @@ export function Tile({
 export const Hint = ({ children }: { children: ReactNode }) => (
   <p className="m-0 text-[12.5px] text-muted">{children}</p>
 );
-export const Empty = ({ children }: { children: ReactNode }) => (
-  <p className="rounded-[10px] border border-dashed border-line p-4 text-center text-[13px] text-muted">
-    {children}
-  </p>
+/** Estado vacío de un panel. `action` muestra un botón debajo (por ejemplo, subir una foto). */
+export const Empty = ({ children, action }: { children: ReactNode; action?: ReactNode }) => (
+  <div className="grid gap-3 rounded-[10px] border border-dashed border-line p-4 text-center text-[13px] text-muted">
+    <p className="m-0">{children}</p>
+    {action}
+  </div>
 );
 export const Stack = ({ children, className }: { children: ReactNode; className?: string }) => (
   <div className={cx('grid gap-2', className)}>{children}</div>
@@ -389,7 +402,7 @@ export function CanvasView({ canvas, className }: { canvas: HTMLCanvasElement | 
 /** Botonera al pie de un diálogo que maneja su propio estado. */
 export function DialogFooter({ children }: { children: ReactNode }) {
   return (
-    <div className="-mx-4.5 mt-4 -mb-4.5 flex justify-end gap-2 border-t border-line px-4.5 pt-3 pb-4">
+    <div className="-mx-4.5 mt-4 -mb-4.5 flex flex-wrap justify-end gap-2 border-t border-line px-4.5 pt-3 pb-4">
       {children}
     </div>
   );

@@ -114,6 +114,7 @@ async function info(page: Page) {
       h: editor.height,
       cells: by('collage-cell').map(box),
       photos: by('collage-photo').map(box),
+      photoCells: by('collage-photo').map(idx),
       cropX: by('collage-photo').map((o) => o.cropX),
       clipped: by('collage-photo').every((o) => !!o.clipPath),
       slots: by('image-slot').map((o) => ({ box: box(o), rx: o.rx ?? 0 })),
@@ -244,6 +245,54 @@ test('collage: diseño, fotos, ajustes, celda vacía, encuadre, zoom y tamaño',
   expect(errors).toEqual([]);
 });
 
+test('collage: intercambiar fotos, cada foto conserva su celda y tocar una celda vacía desde otra herramienta', async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await openApp(page);
+  await openTool(page, 'collage');
+  const panel = page.locator('aside[data-panel="collage"]');
+  await panel.getByRole('button', { name: '2 × 2', exact: true }).click();
+  await panel.locator('input[type=file][multiple]').setInputFiles(await makePics(page, 2));
+  await expect.poll(async () => (await info(page)).photoCells).toEqual([0, 1]);
+
+  // La última foto queda elegida: se muda a la celda 4 (vacía).
+  await panel.getByRole('button', { name: 'Intercambiar con la celda 4' }).click();
+  let s = await info(page);
+  expect(s.photoCells).toEqual([0, 3]);
+  sameBoxes(s.photos, [s.cells[0], s.cells[3]]);
+
+  // Cambiar el espaciado no mueve las fotos a las celdas libres.
+  await page.evaluate(async () => {
+    const { editor } = (await import('/src/core/editor.ts' as string)) as EditorModule;
+    editor.canvas.discardActiveObject();
+    editor.bumpSelection();
+  });
+  const gap = panel.getByRole('slider', { name: 'Espaciado' });
+  await gap.fill('50');
+  await gap.press('ArrowRight');
+  s = await info(page);
+  expect(s.photoCells).toEqual([0, 3]);
+  sameBoxes(s.photos, [s.cells[0], s.cells[3]]);
+
+  // Un paso para el espaciado y otro para el intercambio.
+  await page.evaluate(async () =>
+    ((await import('/src/core/editor.ts' as string)) as EditorModule).editor.undo(),
+  );
+  expect((await info(page)).photoCells).toEqual([0, 3]);
+  await page.evaluate(async () =>
+    ((await import('/src/core/editor.ts' as string)) as EditorModule).editor.undo(),
+  );
+  expect((await info(page)).photoCells).toEqual([0, 1]);
+
+  // Con otra herramienta abierta, tocar una celda vacía también abre el selector de fotos.
+  await openTool(page, 'text');
+  const chooser = await chooserFrom(page, 'collage-cell', 2, false);
+  await chooser.setFiles((await makePics(page, 3)).slice(2));
+  await expect.poll(async () => (await info(page)).photoCells).toEqual([0, 1, 2]);
+  expect(errors).toEqual([]);
+});
+
 test('diseños: plantillas, marcos con foto, tamaños y marcos nuevos', async ({ page }) => {
   const errors = collectErrors(page);
   await openApp(page);
@@ -283,10 +332,25 @@ test('diseños: plantillas, marcos con foto, tamaños y marcos nuevos', async ({
   expect(s.active).toBe('slot-photo');
   await expect(panel.getByRole('button', { name: 'Separar del marco' })).toBeVisible();
 
-  // Otra plantilla: pide confirmación.
+  // Otra plantilla: se aplica enseguida (sin diálogo), avisa que se puede deshacer y es un solo paso.
+  const summary = (x: Awaited<ReturnType<typeof info>>) => ({
+    size: [x.w, x.h],
+    slots: x.slots.length,
+    slotPhotos: x.slotPhotos.length,
+  });
+  const before = summary(await info(page));
   await panel.getByRole('button', { name: 'Invitaciones' }).click();
   await panel.locator('[data-id="inv-boda"]').click();
-  await page.getByRole('button', { name: 'Usar plantilla' }).click();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await expect.poll(async () => (await info(page)).h).toBe(1350);
+  await expect(page.getByRole('status').getByText(/Plantilla aplicada\. Podés deshacer/)).toBeVisible();
+  await page.evaluate(async () =>
+    ((await import('/src/core/editor.ts' as string)) as EditorModule).editor.undo(),
+  );
+  expect(summary(await info(page))).toEqual(before);
+  await page.evaluate(async () =>
+    ((await import('/src/core/editor.ts' as string)) as EditorModule).editor.redo(),
+  );
   await expect.poll(async () => (await info(page)).h).toBe(1350);
   s = await info(page);
   expect(s.slots).toHaveLength(1);

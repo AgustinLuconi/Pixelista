@@ -60,6 +60,14 @@ export const useUI = create<UIState>(() => ({
 
 let toastSeq = 0;
 let dialogSeq = 0;
+let busySeq = 0;
+let busyStack: (BusyState & { id: number })[] = [];
+
+/** Muestra la tarea de espera más reciente (o ninguna). */
+function showBusy(): void {
+  const top = busyStack[busyStack.length - 1];
+  useUI.setState({ busy: top ? { label: top.label, progress: top.progress } : null });
+}
 
 export const uiActions = {
   openTool(id: string) {
@@ -71,7 +79,10 @@ export const uiActions = {
   toast(text: string, kind: Toast['kind'] = '') {
     const id = ++toastSeq;
     useUI.setState((s) => ({ toasts: [...s.toasts, { id, text, kind }] }));
-    setTimeout(() => useUI.setState((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), 3200);
+    setTimeout(
+      () => useUI.setState((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
+      kind === 'err' ? 6000 : 3200,
+    );
   },
   /** Abre un diálogo. Devuelve una función para cerrarlo. */
   dialog(title: string, body: ReactNode, actions: DialogAction[] = []): () => void {
@@ -82,17 +93,25 @@ export const uiActions = {
   closeDialog() {
     useUI.setState({ dialog: null });
   },
-  /** Pantalla de espera. */
+  /** Pantalla de espera. Si dos tareas la piden a la vez, se cierra cuando terminan las dos. */
   busy(label = 'Procesando…') {
-    useUI.setState({ busy: { label, progress: null } });
+    const id = ++busySeq;
+    busyStack.push({ id, label, progress: null });
+    showBusy();
+    let finished = false;
     return {
       update(progress: number | null, text?: string) {
-        useUI.setState((s) => ({
-          busy: s.busy ? { label: text ?? s.busy.label, progress: progress ?? s.busy.progress } : s.busy,
-        }));
+        const b = busyStack.find((x) => x.id === id);
+        if (!b) return;
+        if (text !== undefined) b.label = text;
+        if (progress !== null) b.progress = progress;
+        showBusy();
       },
       done() {
-        useUI.setState({ busy: null });
+        if (finished) return;
+        finished = true;
+        busyStack = busyStack.filter((x) => x.id !== id);
+        showBusy();
       },
     };
   },
