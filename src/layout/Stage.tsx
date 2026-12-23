@@ -7,6 +7,7 @@ import { pinchZoom, wheelZoom } from './zoom';
 
 /** Área central con el lienzo. Acepta imágenes arrastradas, zoom con Ctrl + rueda y pellizco. */
 export function Stage({ onReady }: { onReady: () => void }) {
+  const rootRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const paperRef = useRef<HTMLDivElement>(null);
   const width = useUI((s) => s.width);
@@ -14,9 +15,11 @@ export function Stage({ onReady }: { onReady: () => void }) {
   const [dragging, setDragging] = useState(false);
 
   useEffect(() => {
-    const st = stageRef.current;
-    if (!st || !paperRef.current) return;
-    editor.mount(paperRef.current, st);
+    const stageEl = stageRef.current;
+    // Los gestos se escuchan en todo el área (también sobre la bienvenida y el tamaño), no solo en el lienzo.
+    const st = rootRef.current;
+    if (!stageEl || !st || !paperRef.current) return;
+    editor.mount(paperRef.current, stageEl);
     onReady();
 
     // Ctrl/⌘ + rueda (y el pellizco del trackpad, que el navegador manda como rueda con Ctrl): zoom al puntero.
@@ -69,7 +72,8 @@ export function Stage({ onReady }: { onReady: () => void }) {
 
   return (
     <main
-      className="relative overflow-hidden [grid-area:stage]"
+      ref={rootRef}
+      className="relative touch-pan-x touch-pan-y overflow-hidden [grid-area:stage]"
       onDragOver={(e) => {
         e.preventDefault();
         if (hasFiles(e)) setDragging(true);
