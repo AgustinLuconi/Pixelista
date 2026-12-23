@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { editor } from '@/core/editor';
 import { openImages } from '@/core/open-images';
 import { useUI } from '@/core/store';
+import { SelectionToolbar } from './SelectionToolbar';
 import { Welcome } from './Welcome';
 import { pinchZoom, wheelZoom } from './zoom';
 
@@ -93,6 +94,7 @@ export function Stage({ onReady }: { onReady: () => void }) {
         </div>
       </div>
       <Welcome />
+      <SelectionToolbar rootRef={rootRef} scrollRef={stageRef} />
       <div
         data-testid="size-badge"
         className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-rail/85 px-2.5 py-1 text-xs text-muted tabular-nums"

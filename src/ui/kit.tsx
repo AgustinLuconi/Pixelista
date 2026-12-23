@@ -402,7 +402,7 @@ export function CanvasView({ canvas, className }: { canvas: HTMLCanvasElement | 
 /** Botonera al pie de un diálogo que maneja su propio estado. */
 export function DialogFooter({ children }: { children: ReactNode }) {
   return (
-    <div className="-mx-4.5 mt-4 -mb-4.5 flex justify-end gap-2 border-t border-line px-4.5 pt-3 pb-4">
+    <div className="-mx-4.5 mt-4 -mb-4.5 flex flex-wrap justify-end gap-2 border-t border-line px-4.5 pt-3 pb-4">
       {children}
     </div>
   );

@@ -499,6 +499,37 @@ class Editor {
     this.bumpSelection();
   }
 
+  /** Gira lo seleccionado 90° sobre su centro (un paso de deshacer). */
+  rotateSelection(deg = 90): void {
+    const a = this.getActive();
+    if (!a || a.lockRotation) return;
+    a.rotate((((a.angle + deg) % 360) + 360) % 360);
+    a.setCoords();
+    this.canvas.requestRenderAll();
+    this.commit();
+    this.bumpSelection();
+  }
+
+  /** Sube o baja una capa lo seleccionado, sin pasar por debajo de un fondo bloqueado. */
+  moveLayer(dir: 'up' | 'down'): void {
+    const objs = this.canvas.getActiveObjects();
+    if (!objs.length) return;
+    const all = this.canvas.getObjects();
+    const idx = (o: FabricObject) => this.canvas.getObjects().indexOf(o);
+    const order = objs.slice().sort((a, b) => (dir === 'up' ? idx(b) - idx(a) : idx(a) - idx(b)));
+    if (dir === 'down') {
+      const below = all[Math.min(...objs.map(idx)) - 1];
+      if (!below || isLocked(below)) return;
+    }
+    for (const o of order) {
+      if (dir === 'up') this.canvas.bringObjectForward(o);
+      else this.canvas.sendObjectBackwards(o);
+    }
+    this.canvas.requestRenderAll();
+    this.commit();
+    this.bumpSelection();
+  }
+
   async duplicateSelection(): Promise<void> {
     const a = this.getActive();
     if (!a) return;

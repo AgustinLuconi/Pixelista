@@ -32,6 +32,12 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('test-results/capturas/*.png') != ''
+        with:
+          name: capturas
+          path: test-results/capturas
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: playwright-report
