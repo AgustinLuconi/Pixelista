@@ -3,6 +3,7 @@ import { editor } from '@/core/editor';
 import { openImages } from '@/core/open-images';
 import { useUI } from '@/core/store';
 import { SelectionToolbar } from './SelectionToolbar';
+import { usePhone } from './phone';
 import { Welcome } from './Welcome';
 import { pinchZoom, wheelZoom } from './zoom';
 
@@ -13,6 +14,7 @@ export function Stage({ onReady }: { onReady: () => void }) {
   const paperRef = useRef<HTMLDivElement>(null);
   const width = useUI((s) => s.width);
   const height = useUI((s) => s.height);
+  const phone = usePhone();
   const [dragging, setDragging] = useState(false);
 
   useEffect(() => {
@@ -98,13 +100,16 @@ export function Stage({ onReady }: { onReady: () => void }) {
         </div>
       </div>
       <Welcome />
-      <SelectionToolbar rootRef={rootRef} scrollRef={stageRef} />
-      <div
-        data-testid="size-badge"
-        className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-rail/85 px-2.5 py-1 text-xs text-muted tabular-nums"
-      >
-        {width} × {height} px
-      </div>
+      {/* En el celular, las acciones y el tamaño van en PhoneBar, fuera del lienzo. */}
+      {!phone && <SelectionToolbar rootRef={rootRef} scrollRef={stageRef} />}
+      {!phone && (
+        <div
+          data-testid="size-badge"
+          className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-rail/85 px-2.5 py-1 text-xs text-muted tabular-nums"
+        >
+          {width} × {height} px
+        </div>
+      )}
       {dragging && (
         <div className="pointer-events-none absolute inset-3 grid place-items-center rounded-2xl border-2 border-dashed border-accent bg-accent-soft font-semibold">
           Soltá las imágenes para agregarlas al diseño

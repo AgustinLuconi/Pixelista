@@ -68,4 +68,9 @@ describe('opensOnTap', () => {
     expect(opensOnTap(obj())).toBe(false);
     expect(opensOnTap(null)).toBe(false);
   });
+
+  it('en pantallas táctiles, los huecos de plantilla también se llenan con un toque', () => {
+    expect(opensOnTap(obj('image-slot'), true)).toBe(true);
+    expect(opensOnTap(obj(), true)).toBe(false);
+  });
 });

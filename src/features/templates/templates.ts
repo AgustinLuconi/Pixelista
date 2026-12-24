@@ -133,8 +133,9 @@ export function undoHint(env: { mac: boolean; touch: boolean }): string {
 }
 
 /** Aviso al aplicar una plantilla: si reemplazó algo, recuerda que se puede deshacer. */
-export function appliedMessage(replaced: boolean, hasSlots: boolean, hint: string): string {
+export function appliedMessage(replaced: boolean, hasSlots: boolean, hint: string, touch = false): string {
   if (replaced) return `Plantilla aplicada. ${hint}`;
+  if (hasSlots && touch) return 'Listo. Tocá un marco para agregar tu foto.';
   return hasSlots
     ? 'Listo. Tocá un marco y elegí "Poner foto" (o hacé doble clic) para poner tu foto.'
     : 'Listo. Tocá un texto para editarlo.';
@@ -174,7 +175,8 @@ export async function applyTemplate(tpl: TemplateDef): Promise<void> {
     c.requestRenderAll();
     editor.commit();
     editor.bumpSelection();
-    editor.toast(appliedMessage(replaced, data.objects.some(isSlot), undoHint(deviceEnv())), 'ok');
+    const env = deviceEnv();
+    editor.toast(appliedMessage(replaced, data.objects.some(isSlot), undoHint(env), env.touch), 'ok');
   } catch (e) {
     console.error(e);
     editor.toast('No se pudo aplicar la plantilla', 'err');

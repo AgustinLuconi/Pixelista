@@ -7,7 +7,7 @@ export function Toasts() {
   return (
     <div
       role="status"
-      className="pointer-events-none fixed bottom-6 left-1/2 z-50 grid w-max max-w-[calc(100vw-24px)] -translate-x-1/2 gap-2 max-md:top-16 max-md:bottom-auto"
+      className="pointer-events-none fixed bottom-6 left-1/2 z-50 grid w-max max-w-[calc(100vw-24px)] -translate-x-1/2 gap-2 max-md:bottom-[132px]"
     >
       {toasts.map((t) => (
         <div

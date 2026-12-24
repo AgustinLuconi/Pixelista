@@ -38,6 +38,7 @@ test('nuevo diseño, deshacer y exportar', async ({ page }) => {
   await page.getByRole('button', { name: 'Descargar' }).click();
   const file = await (await download).path();
   const bytes = readFileSync(file);
-  expect(bytes.subarray(1, 4).toString()).toBe('PNG');
+  // Por defecto sale listo para redes: JPG.
+  expect(bytes.subarray(0, 3).toString('hex')).toBe('ffd8ff');
   expect(errors).toEqual([]);
 });

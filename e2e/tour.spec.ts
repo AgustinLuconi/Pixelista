@@ -31,7 +31,7 @@ test('capturas de cada pantalla', async ({ page }, info) => {
     await page.waitForTimeout(300);
     await shot(`${String(i + 2).padStart(2, '0')}-${id}`);
   }
-  await openTool(page, 'text');
+  if (!(await page.locator('aside[data-panel="text"]').isVisible())) await openTool(page, 'text');
   await page.locator('aside[data-panel]').getByRole('button', { name: 'Agregar un título' }).click();
   await expect(page.getByTestId('selection-toolbar')).toBeVisible();
   await shot('20-texto-seleccionado');

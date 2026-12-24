@@ -52,6 +52,8 @@ const PATHS = {
   forward: '<path d="M12 13V3M8 7l4-4 4 4"/><path d="m4 14 8 4 8-4"/><path d="m4 18 8 4 8-4" opacity=".5"/>',
   backward:
     '<path d="m4 6 8 4 8-4" opacity=".5"/><path d="m4 10 8 4 8-4"/><path d="M12 22V13M8 18l4 4 4-4"/>',
+  more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.9.7c0 1.7-2.4 2.1-2.4 3.8M12 17h.01"/>',
 } as const;
 

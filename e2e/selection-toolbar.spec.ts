@@ -69,11 +69,14 @@ test('barra de la selección: eliminar, copiar y pegar, duplicar, girar y deshac
   await expect(bar).toBeHidden();
   await tapOrClick(page, await centerOf(page, 0), isMobile);
   await expect(bar).toBeVisible();
+  if (isMobile) await bar.getByRole('button', { name: 'Más acciones' }).click();
   await bar.getByRole('button', { name: 'Copiar' }).click();
   await bar.getByRole('button', { name: 'Pegar' }).click();
   await expect.poll(async () => (await objs(page)).length).toBe(2);
   await bar.getByRole('button', { name: 'Duplicar' }).click();
   await expect.poll(async () => (await objs(page)).length).toBe(3);
+  // Al duplicar queda elegida la copia y "Más" se cierra.
+  if (isMobile) await bar.getByRole('button', { name: 'Más acciones' }).click();
   await bar.getByRole('button', { name: 'Girar 90°' }).click();
   await expect.poll(async () => (await objs(page))[2]?.angle).toBe(90);
   await bar.getByRole('button', { name: 'Llevar atrás' }).click();

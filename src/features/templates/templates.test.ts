@@ -74,6 +74,7 @@ describe('aviso al aplicar una plantilla', () => {
 
   it('sobre un lienzo vacío explica cómo seguir', () => {
     expect(appliedMessage(false, true, 'x')).toMatch(/Poner foto.*para poner tu foto/);
+    expect(appliedMessage(false, true, 'x', true)).toBe('Listo. Tocá un marco para agregar tu foto.');
     expect(appliedMessage(false, false, 'x')).toBe('Listo. Tocá un texto para editarlo.');
   });
 });
