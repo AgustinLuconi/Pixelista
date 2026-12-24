@@ -5,7 +5,7 @@ import { uiActions } from '@/core/store';
 import { clamp } from '@/core/util';
 import { Button, Chips, DialogFooter, Field, Hint, Stack } from '@/ui/kit';
 
-const inputCls = 'min-h-[38px] rounded-lg border border-line bg-panel2 px-2.5 text-base';
+const inputCls = 'min-h-[42px] rounded-lg border border-transparent bg-panel2 px-2.5 text-base';
 
 export function NewDesignDialog() {
   const first = SIZE_PRESETS[0];
@@ -17,6 +17,7 @@ export function NewDesignDialog() {
       keepHistory: true,
     });
     uiActions.closeDialog();
+    uiActions.setHomeOpen(false);
   };
   return (
     <Stack>
@@ -30,7 +31,7 @@ export function NewDesignDialog() {
               setW(p.w);
               setH(p.h);
             }}
-            className="flex flex-col items-start gap-0.5 rounded-[10px] border border-line bg-panel2 px-3 py-2.5 text-left aria-pressed:border-accent aria-pressed:bg-accent-soft"
+            className="flex flex-col items-start gap-0.5 rounded-lg border border-transparent bg-panel2 px-3 py-2.5 text-left aria-pressed:bg-accent aria-pressed:text-on-accent"
           >
             <b className="font-semibold">{p.name}</b>
             <small className="text-muted tabular-nums">

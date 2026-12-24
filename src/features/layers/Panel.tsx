@@ -132,7 +132,7 @@ function ToolButton({
       onClick={onClick}
       disabled={disabled}
       className={cx(
-        'flex min-h-[44px] min-w-0 flex-col items-center justify-center gap-1 rounded-[9px] border border-line bg-panel2 px-0.5 py-1.5 text-xs leading-[1.1] font-semibold hover:border-[#44444f] disabled:cursor-default disabled:opacity-40 disabled:hover:border-line',
+        'flex min-h-[44px] min-w-0 flex-col items-center justify-center gap-1 rounded-lg border border-transparent bg-panel2 px-0.5 py-1.5 text-xs leading-[1.1] font-semibold hover:bg-panel3 disabled:cursor-default disabled:opacity-40 disabled:hover:border-line',
         danger && 'text-err',
       )}
     >
@@ -421,7 +421,7 @@ export function Panel() {
                     onClick={() => select(o)}
                     onKeyDown={(e) => onRowKey(e, o, i)}
                     className={cx(
-                      'flex min-h-12 cursor-pointer items-center gap-1.5 rounded-[9px] border border-line bg-panel2 py-1 pr-1 pl-0.5 hover:border-[#44444f] aria-selected:border-accent aria-selected:bg-accent-soft',
+                      'flex min-h-12 cursor-pointer items-center gap-1.5 rounded-lg border border-transparent bg-panel2 py-1 pr-1 pl-0.5 hover:bg-panel3 aria-selected:border-accent aria-selected:bg-accent-soft',
                       dragging && 'opacity-60 ring-2 ring-accent',
                       dropHere &&
                         (drag.to < drag.from
@@ -583,7 +583,7 @@ export function Panel() {
                         title={label}
                         aria-label={label}
                         onClick={alignTo(where)}
-                        className="grid h-[38px] min-w-0 place-items-center rounded-[9px] border border-line bg-panel2 hover:border-[#44444f]"
+                        className="grid h-[42px] min-w-0 place-items-center rounded-lg border border-transparent bg-panel2 hover:bg-panel3"
                       >
                         <Svg name={where} />
                       </button>

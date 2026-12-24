@@ -164,6 +164,7 @@ test('quitar fondo con IA en un worker: borde, fondo nuevo, pincel y restaurar',
   console.log(`[${info.project.name}] recorte (con descarga del modelo): ${Date.now() - t0} ms`);
   expect(workers.some((u) => u.includes('segment'))).toBe(true);
   await expect(panel.getByText('Fondo quitado.')).toBeVisible();
+  await expect(panel.getByRole('slider', { name: 'Comparar antes y después' })).toBeVisible();
   // Cerca de la esquina de la foto (lejos del control de selección) ahora se ve el fondo blanco del diseño
   await expect.poll(() => screenPixel(page, 40, 40)).toEqual([255, 255, 255, 255]);
 

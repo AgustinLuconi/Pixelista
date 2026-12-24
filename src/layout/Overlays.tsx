@@ -7,12 +7,12 @@ export function Toasts() {
   return (
     <div
       role="status"
-      className="pointer-events-none fixed bottom-6 left-1/2 z-50 grid w-max max-w-[calc(100vw-24px)] -translate-x-1/2 gap-2 max-md:bottom-[132px]"
+      className="pointer-events-none fixed bottom-6 left-1/2 z-50 grid w-max max-w-[calc(100vw-24px)] -translate-x-1/2 gap-2 max-md:bottom-[136px]"
     >
       {toasts.map((t) => (
         <div
           key={t.id}
-          className={`animate-pop rounded-[10px] border bg-[#2a2a31] px-4 py-2.5 font-medium shadow-[0_6px_24px_rgba(0,0,0,.4)] ${t.kind === 'err' ? 'border-err' : t.kind === 'ok' ? 'border-ok' : 'border-line'}`}
+          className={`animate-pop rounded-xl px-4.5 py-3 font-semibold shadow-[0_6px_24px_rgba(0,0,0,.4)] ${t.kind === 'err' ? 'bg-err text-[#2b060d]' : t.kind === 'ok' ? 'bg-ok text-[#05231a]' : 'bg-ink text-bg'}`}
         >
           {t.text}
         </div>
@@ -26,7 +26,7 @@ export function BusyOverlay() {
   if (!busy) return null;
   return (
     <div className="fixed inset-0 z-[60] grid place-items-center bg-[rgba(10,10,12,.6)]" data-busy>
-      <div className="min-w-[260px] rounded-[14px] border border-line bg-panel px-5.5 py-5 text-center">
+      <div className="min-w-[260px] rounded-2xl bg-panel px-5.5 py-5 text-center">
         <div className="mx-auto size-7 animate-spin rounded-full border-[3px] border-panel2 border-t-accent" />
         <p className="my-3">{busy.label}</p>
         <div className="h-1.5 overflow-hidden rounded-full bg-panel2">
@@ -53,12 +53,12 @@ export function DialogHost() {
     <dialog
       ref={ref}
       onClose={() => uiActions.closeDialog()}
-      className="m-auto max-h-[calc(100dvh-40px)] w-[min(560px,calc(100vw-24px))] rounded-2xl border border-line bg-panel p-0 text-ink backdrop:bg-black/60"
+      className={`m-auto max-h-[calc(100dvh-40px)] ${dialog?.wide ? 'w-[min(860px,calc(100vw-24px))]' : 'w-[min(560px,calc(100vw-24px))]'} rounded-3xl border-0 bg-panel p-0 text-ink backdrop:bg-[rgb(13_10_16/0.78)]`}
     >
       {dialog && (
         <>
           <div className="flex items-center justify-between px-4.5 pt-4 pb-1.5">
-            <h2 className="m-0 font-display text-[19px] font-bold">{dialog.title}</h2>
+            <h2 className="m-0 font-display text-2xl font-bold tracking-tight">{dialog.title}</h2>
             <IconButton icon="close" label="Cerrar" onClick={() => uiActions.closeDialog()} />
           </div>
           <div className="overflow-auto px-4.5 pt-2 pb-4.5">{dialog.body}</div>

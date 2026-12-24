@@ -14,6 +14,7 @@ import { userMessage } from '@/lib/ai/errors';
 import { services } from '@/services';
 import { Button, Chips, ColorField, Empty, Hint, Section, Slider, Stack } from '@/ui/kit';
 import { useSynced } from '@/ui/useSynced';
+import { Compare } from './Compare';
 import {
   addStroke,
   bgData,
@@ -258,7 +259,8 @@ export function Panel() {
                 Quitar fondo
               </Button>
             )}
-            <p className="m-0 text-xs text-muted">
+            {data && <Compare img={target} originalSrc={data.originalSrc} fill={data.fill} />}
+            <p className="m-0 text-[13px] text-muted">
               {data
                 ? 'Fondo quitado. Ajustá el borde o elegí un fondo nuevo.'
                 : services.ai.isSegmentationReady()

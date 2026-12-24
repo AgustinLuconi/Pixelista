@@ -56,7 +56,7 @@ function LayoutTile({ layout, ar, pressed }: { layout: CollageLayout; ar: number
       aria-pressed={pressed}
       data-layout={layout.id}
       onClick={() => chooseLayout(layout.id)}
-      className="group grid aspect-square place-items-center rounded-[10px] border border-line bg-panel2 p-1.5 hover:border-accent aria-pressed:border-accent aria-pressed:bg-accent-soft"
+      className="group grid aspect-square place-items-center rounded-lg border border-transparent bg-panel2 p-1.5 hover:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent"
     >
       <svg viewBox={`0 0 ${vw} ${vh}`} aria-hidden="true" className="size-full">
         {geo.map((g, i) => (
@@ -136,7 +136,7 @@ export function Panel() {
                     aria-label={`Intercambiar con la celda ${n}`}
                     onClick={() => swapCells(source, c)}
                     className={cx(
-                      'min-h-[38px] min-w-0 rounded-lg border border-line bg-panel2 text-[13px] font-semibold tabular-nums hover:border-accent',
+                      'min-h-[42px] min-w-0 rounded-lg border border-transparent bg-panel2 text-[13px] font-semibold tabular-nums hover:border-accent',
                       !photoOf(c) && 'border-dashed text-muted',
                     )}
                   >

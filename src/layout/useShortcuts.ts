@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { editor } from '@/core/editor';
 import { openImages } from '@/core/open-images';
-import { useUI } from '@/core/store';
+import { uiActions, useUI } from '@/core/store';
 import { debounce } from '@/core/util';
 import { openExport, openHelp } from './dialogs/open';
 import { shortcutFor, type ShortcutAction } from './shortcuts';
@@ -76,6 +76,11 @@ export function useShortcuts(): void {
     const onKey = (e: KeyboardEvent) => {
       const ui = useUI.getState();
       if (!editor.mounted || ui.dialog || ui.busy) return;
+      // En la portada el lienzo no se ve: solo vale Esc, para volver a él.
+      if (ui.homeOpen) {
+        if (e.key === 'Escape') uiActions.setHomeOpen(false);
+        return;
+      }
       const target = e.target as HTMLElement | null;
       const action = shortcutFor(e, {
         typing: !!target?.closest?.('input,textarea,select,[contenteditable]') || isEditingText(),

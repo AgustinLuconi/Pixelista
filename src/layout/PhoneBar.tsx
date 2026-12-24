@@ -8,7 +8,7 @@ import { panelForSelection } from './toolFor';
 import { selectedTool, useSelectionActions, type SelectionAction } from './useSelectionActions';
 
 const btn =
-  'flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-[11px] font-semibold whitespace-nowrap active:bg-panel2 aria-expanded:bg-accent-soft';
+  'flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-[11px] font-semibold whitespace-nowrap active:bg-panel2 aria-expanded:bg-panel3';
 
 /**
  * Barra fija del celular, entre el panel y las pestañas: así nunca tapa el diseño.
@@ -53,7 +53,7 @@ export function PhoneBar() {
 
   if (!active)
     return (
-      <div className="flex items-center justify-center gap-3 border-t border-line bg-panel px-4 [grid-area:actions]">
+      <div className="flex items-center justify-center gap-3 bg-panel px-4 [grid-area:actions]">
         <span data-testid="size-badge" className="text-xs text-muted tabular-nums">
           {width} × {height} px
         </span>
@@ -83,7 +83,7 @@ export function PhoneBar() {
       role="toolbar"
       aria-label="Acciones de la selección"
       data-testid="selection-toolbar"
-      className="relative z-10 flex items-center gap-1 border-t border-line bg-panel px-1.5 [grid-area:actions]"
+      className="relative z-10 flex items-center gap-1 bg-panel px-1.5 [grid-area:actions]"
     >
       {main.map((a) => item(a, a.short, btn))}
       {more.length > 0 && (
@@ -100,12 +100,12 @@ export function PhoneBar() {
         </button>
       )}
       {menuOpen && (
-        <div className="absolute right-2 bottom-full mb-2 grid min-w-52 animate-pop rounded-xl border border-line bg-panel p-1 shadow-[0_8px_28px_rgba(0,0,0,.5)]">
+        <div className="absolute right-2 bottom-full mb-2 grid min-w-52 animate-pop rounded-xl bg-panel2 p-1 shadow-[0_8px_28px_rgba(0,0,0,.5)]">
           {more.map((a) =>
             item(
               a,
               a.label,
-              'flex min-h-11 items-center gap-3 rounded-lg px-3 text-left font-medium active:bg-panel2',
+              'flex min-h-11 items-center gap-3 rounded-lg px-3 text-left font-medium active:bg-panel3',
             ),
           )}
         </div>

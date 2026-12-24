@@ -75,7 +75,7 @@ function Toggle({
       aria-pressed={pressed}
       onClick={onClick}
       style={style}
-      className="min-h-[38px] rounded-lg border border-line bg-panel2 text-sm aria-pressed:border-accent aria-pressed:bg-accent-soft"
+      className="min-h-[42px] rounded-lg border border-transparent bg-panel2 text-sm aria-pressed:bg-accent aria-pressed:text-on-accent"
     >
       {children}
     </button>
@@ -500,7 +500,7 @@ export function Panel() {
                 void addText(text, props);
               }}
               className={cx(
-                'inline-flex min-h-[38px] w-full items-center justify-start rounded-[9px] border border-line bg-panel2 px-3.5 text-left hover:border-[#44444f]',
+                'inline-flex min-h-[42px] w-full items-center justify-start rounded-lg border border-transparent bg-panel2 px-3.5 text-left hover:bg-panel3',
                 b.className,
               )}
             >
@@ -519,7 +519,7 @@ export function Panel() {
               aria-label={`Agregar estilo ${p.name}`}
               onClick={() => void addText(p.text.trim(), presetProps(p, scale()))}
               style={{ background: p.bg }}
-              className="relative grid aspect-[4/3] place-items-center overflow-hidden rounded-[10px] border border-line p-1 text-center leading-[1.1] whitespace-nowrap hover:border-accent"
+              className="relative grid aspect-[4/3] place-items-center overflow-hidden rounded-lg border border-line p-1 text-center leading-[1.1] whitespace-nowrap hover:border-accent"
             >
               <span style={p.css}>{p.text}</span>
               <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent px-1.5 py-0.5 text-left text-[10px] font-semibold text-white">

@@ -4,7 +4,6 @@ import { openImages } from '@/core/open-images';
 import { useUI } from '@/core/store';
 import { SelectionToolbar } from './SelectionToolbar';
 import { usePhone } from './phone';
-import { Welcome } from './Welcome';
 import { pinchZoom, wheelZoom } from './zoom';
 
 /** Área central con el lienzo. Acepta imágenes arrastradas, zoom con Ctrl + rueda y pellizco. */
@@ -15,11 +14,12 @@ export function Stage({ onReady }: { onReady: () => void }) {
   const width = useUI((s) => s.width);
   const height = useUI((s) => s.height);
   const phone = usePhone();
+  const homeOpen = useUI((s) => s.homeOpen);
   const [dragging, setDragging] = useState(false);
 
   useEffect(() => {
     const stageEl = stageRef.current;
-    // Los gestos se escuchan en todo el área (también sobre la bienvenida y el tamaño), no solo en el lienzo.
+    // Los gestos se escuchan en todo el área (también sobre la barra y el tamaño), no solo en el lienzo.
     const st = rootRef.current;
     if (!stageEl || !st || !paperRef.current) return;
     editor.mount(paperRef.current, stageEl);
@@ -76,7 +76,8 @@ export function Stage({ onReady }: { onReady: () => void }) {
   return (
     <main
       ref={rootRef}
-      className="relative touch-pan-x touch-pan-y overflow-hidden [grid-area:stage]"
+      inert={homeOpen}
+      className="relative touch-pan-x touch-pan-y overflow-hidden rounded-t-3xl bg-stage [grid-area:stage] max-md:rounded-none"
       onDragOver={(e) => {
         e.preventDefault();
         if (hasFiles(e)) setDragging(true);
@@ -94,18 +95,24 @@ export function Stage({ onReady }: { onReady: () => void }) {
         void openImages([...(e.dataTransfer?.files ?? [])]);
       }}
     >
-      <div ref={stageRef} className="stage-dots absolute inset-0 touch-pan-x touch-pan-y overflow-auto">
+      <div
+        ref={stageRef}
+        className="stage-dots absolute inset-0 top-[72px] max-md:top-0 touch-pan-x touch-pan-y overflow-auto"
+      >
         <div className="grid min-h-full min-w-full place-items-center p-8 max-md:p-3.5">
           <div ref={paperRef} id="paper" className="checker shadow-[0_10px_40px_rgba(0,0,0,.55)]" />
         </div>
       </div>
-      <Welcome />
       {/* En el celular, las acciones y el tamaño van en PhoneBar, fuera del lienzo. */}
-      {!phone && <SelectionToolbar rootRef={rootRef} scrollRef={stageRef} />}
+      {!phone && (
+        <div className="absolute inset-x-3 top-3 z-10 flex h-14 items-center justify-center">
+          <SelectionToolbar />
+        </div>
+      )}
       {!phone && (
         <div
           data-testid="size-badge"
-          className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-rail/85 px-2.5 py-1 text-xs text-muted tabular-nums"
+          className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-bg/85 px-3 py-1.5 text-[13px] text-muted tabular-nums"
         >
           {width} × {height} px
         </div>

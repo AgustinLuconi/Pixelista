@@ -203,7 +203,7 @@ export function Panel() {
         <div
           role="status"
           className={cx(
-            'flex items-center gap-2 rounded-[10px] border px-3 py-2.5 text-[13px] leading-snug',
+            'flex items-center gap-2 rounded-lg border px-3 py-2.5 text-[13px] leading-snug',
             img ? 'border-accent/25 bg-accent/10' : 'border-line bg-panel2 opacity-85',
           )}
         >

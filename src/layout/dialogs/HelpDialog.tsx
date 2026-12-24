@@ -9,7 +9,7 @@ export function HelpDialog() {
         {SHORTCUT_HELP.map(([keys, what]) => (
           <div key={what} className="contents">
             <dt>
-              <kbd className="rounded-md border border-line bg-panel2 px-1.5 py-0.5 font-sans text-[12.5px] whitespace-nowrap">
+              <kbd className="rounded-md border border-transparent bg-panel2 px-1.5 py-0.5 font-sans text-[12.5px] whitespace-nowrap">
                 {keys}
               </kbd>
             </dt>
