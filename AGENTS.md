@@ -18,7 +18,7 @@ src/
   core/        editor.ts (Fabric, historial, imágenes, exportar), store.ts (Zustand), hooks.ts, history.ts, util.ts, assets.ts…
   ui/          icons.tsx (Icon), kit.tsx (Section, Button, IconButton, Slider, ColorField, Select, TextField, Chips,
                FileButton, Tile, Hint, Empty, Stack, Grid, CanvasView, DialogFooter), cx.ts, useSynced.ts
-  layout/      barra superior, barra de herramientas, panel, lienzo, diálogos
+  layout/      portada (Home), barra superior, barra de herramientas, panel, lienzo, diálogos
   features/    una carpeta por herramienta: index.ts (exporta `tool`) + Panel.tsx + lógica + *.test.ts
   services/    capa de datos: `services.projects`, `services.assets`, `services.ai` (interfaces en types.ts, hoy implementación local)
   lib/ai/      segment.ts (quitar fondo) e inpaint.ts (borrador): implementación local que usa services.ai
@@ -47,6 +47,9 @@ limpiá modos especiales (pincel, eventos de Fabric) en el `return` de un `useEf
 Estado que tiene que sobrevivir al cambio de herramienta: variable de módulo o un store de Zustand propio del feature.
 El registro está en `src/features/registry.ts` (ya incluye las 10 herramientas).
 En el celular se agrupan en cinco pestañas: si sumás una herramienta, agregala también en `src/layout/toolGroups.ts`.
+Cada herramienta pertenece a una familia con un color del logo (`src/layout/toolFamily.ts`): crear (rosa), fotos (menta),
+armar (amarillo) y capas (blanco). El panel lleva `data-family` y todo lo que usa `accent` adentro toma ese color:
+usá siempre `bg-accent` con `text-on-accent`, nunca texto blanco sobre un color de familia.
 
 ## API del núcleo (`import { editor } from '@/core/editor'`)
 

@@ -13,8 +13,8 @@ export function Section({
   className?: string;
 }) {
   return (
-    <section className={cx('border-t border-line py-3 first:border-t-0 first:pt-1', className)}>
-      {title && <h3 className="mb-2.5 text-xs font-bold text-muted">{title}</h3>}
+    <section className={cx('pt-5 pb-1 first:pt-1', className)}>
+      {title && <h3 className="mb-3 text-sm font-semibold text-ink">{title}</h3>}
       {children}
     </section>
   );
@@ -55,14 +55,14 @@ export function Button({
       aria-pressed={pressed}
       onClick={onClick}
       className={cx(
-        'inline-flex min-h-[38px] pointer-coarse:min-h-11 flex-none items-center justify-center gap-2 rounded-[9px] border px-3.5 font-semibold whitespace-nowrap disabled:cursor-default disabled:opacity-40',
+        'inline-flex min-h-[42px] pointer-coarse:min-h-11 flex-none items-center justify-center gap-2 rounded-lg border px-3.5 font-semibold whitespace-nowrap disabled:cursor-default disabled:opacity-40',
         primary
           ? 'border-accent bg-accent text-on-accent hover:brightness-110'
           : ghost
             ? 'border-transparent bg-transparent hover:bg-panel2'
-            : 'border-line bg-panel2 hover:border-[#44444f]',
+            : 'border-transparent bg-panel2 hover:bg-panel3',
         danger && 'text-err',
-        pressed && 'border-accent bg-accent-soft',
+        pressed && 'border-accent bg-accent text-on-accent',
         block && 'w-full',
         className,
       )}
@@ -97,8 +97,8 @@ export function IconButton({
       disabled={disabled}
       onClick={onClick}
       className={cx(
-        'inline-grid size-[38px] pointer-coarse:size-11 flex-none place-items-center rounded-[9px] hover:bg-panel2 disabled:opacity-40',
-        pressed && 'bg-accent-soft text-accent',
+        'inline-grid size-[42px] pointer-coarse:size-11 flex-none place-items-center rounded-lg hover:bg-panel2 disabled:opacity-40',
+        pressed && 'bg-accent text-on-accent',
         className,
       )}
     >
@@ -131,9 +131,9 @@ export function Slider({
 }) {
   return (
     <label className="grid gap-1.5" onDoubleClick={onReset}>
-      <span className="flex justify-between text-xs text-muted">
+      <span className="flex justify-between text-[13px] text-muted">
         {label}
-        <output className="text-ink tabular-nums">{format(value)}</output>
+        <output className="font-semibold text-ink tabular-nums">{format(value)}</output>
       </span>
       <input
         type="range"
@@ -152,12 +152,12 @@ export function Slider({
 }
 
 const fieldCls =
-  'min-h-[38px] pointer-coarse:min-h-11 w-full rounded-lg border border-line bg-panel2 px-2.5 py-2 text-base';
+  'min-h-[42px] pointer-coarse:min-h-11 w-full rounded-lg border border-transparent bg-panel2 px-2.5 py-2 text-base';
 
 export function Field({ label, children }: { label?: string; children: ReactNode }) {
   return (
     <label className="grid gap-1.5">
-      {label && <span className="text-xs text-muted">{label}</span>}
+      {label && <span className="text-[13px] text-muted">{label}</span>}
       {children}
     </label>
   );
@@ -193,7 +193,7 @@ export function ColorField({
       <input
         ref={ref}
         type="color"
-        className="h-[38px] pointer-coarse:h-11 w-full rounded-lg border border-line bg-panel2 p-0.5"
+        className="h-[42px] pointer-coarse:h-11 w-full rounded-lg border border-transparent bg-panel2 p-0.5"
         value={value}
         onChange={(e) => {
           onChange?.(e.target.value);
@@ -287,7 +287,7 @@ export function Chips<T extends string>({
           type="button"
           aria-pressed={v === value}
           onClick={() => onChange(v)}
-          className="min-h-[34px] pointer-coarse:min-h-11 flex-1 rounded-lg border border-line bg-panel2 px-2.5 text-xs font-semibold aria-pressed:border-accent aria-pressed:bg-accent-soft"
+          className="min-h-[40px] pointer-coarse:min-h-11 min-w-fit flex-1 rounded-lg border border-transparent bg-panel2 px-2.5 text-[13px] font-semibold hover:bg-panel3 aria-pressed:bg-accent aria-pressed:text-on-accent"
         >
           {t}
         </button>
@@ -355,7 +355,7 @@ export function Tile({
       title={title ?? caption}
       aria-pressed={pressed}
       onClick={onClick}
-      className="relative grid aspect-square place-items-center overflow-hidden rounded-[10px] border border-line bg-panel2 p-0 text-[11px] font-semibold text-muted hover:border-accent aria-pressed:border-accent [&>canvas]:size-full [&>canvas]:object-cover [&>img]:size-full [&>img]:object-cover"
+      className="relative grid aspect-square place-items-center overflow-hidden rounded-lg border border-transparent bg-panel2 p-0 text-[11px] font-semibold text-muted hover:border-accent aria-pressed:border-accent [&>canvas]:size-full [&>canvas]:object-cover [&>img]:size-full [&>img]:object-cover"
     >
       {children}
       {caption && (
@@ -368,11 +368,11 @@ export function Tile({
 }
 
 export const Hint = ({ children }: { children: ReactNode }) => (
-  <p className="m-0 text-[12.5px] text-muted">{children}</p>
+  <p className="m-0 text-[13px] text-muted">{children}</p>
 );
 /** Estado vacío de un panel. `action` muestra un botón debajo (por ejemplo, subir una foto). */
 export const Empty = ({ children, action }: { children: ReactNode; action?: ReactNode }) => (
-  <div className="grid gap-3 rounded-[10px] border border-dashed border-line p-4 text-center text-[13px] text-muted">
+  <div className="grid gap-3 rounded-lg border border-dashed border-line p-4 text-center text-[13px] text-muted">
     <p className="m-0">{children}</p>
     {action}
   </div>

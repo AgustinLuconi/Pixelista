@@ -1,129 +1,20 @@
 // Herramienta "Diseños": plantillas originales, tamaños listos y marcos para fotos.
-import { useEffect, useRef, useState } from 'react';
-import { editor } from '@/core/editor';
+import { useState } from 'react';
 import { useSelection } from '@/core/hooks';
-import { SIZE_PRESETS } from '@/core/presets';
-import { uiActions } from '@/core/store';
 import { fillFrame, isFrame, photoOf } from '@/lib/photofit';
 import { Icon } from '@/ui/icons';
 import { Button, Chips, Empty, FileButton, Hint, Section, Stack } from '@/ui/kit';
-import {
-  CATEGORIES,
-  EXTRA_SIZES,
-  TEMPLATES,
-  type CategoryId,
-  type SizeDef,
-  type TemplateDef,
-} from './library';
+import { CATEGORIES, TEMPLATES, type CategoryId } from './library';
 import { PhotoControls } from './PhotoControls';
 import { matchesSearch } from './search';
+import { askSize, SIZES } from './sizes';
+import { TemplateTile } from './TemplateTile';
+import { addFrame, applyTemplate } from './templates';
 import { useScrollIntoViewOnShow } from './useScrollOnShow';
-import { addFrame, applyTemplate, cachedThumb, renderThumb, startBlank } from './templates';
 
 type Cat = 'all' | CategoryId;
 /** Categoría elegida (sobrevive al cambiar de herramienta). */
 let lastCat: Cat = 'all';
-
-const SIZES: readonly SizeDef[] = [...SIZE_PRESETS, ...EXTRA_SIZES];
-
-function askSize(p: SizeDef) {
-  if (!editor.canvas.getObjects().length) {
-    editor.resize(p.w, p.h);
-    editor.toast(`Tamaño: ${p.name}`);
-    return;
-  }
-  uiActions.dialog(
-    p.name,
-    <Hint>
-      {p.w} × {p.h} px. ¿Querés empezar un diseño en blanco o adaptar el que tenés? Las dos opciones se pueden
-      deshacer.
-    </Hint>,
-    [
-      { label: 'Cancelar', onClick: (close) => close() },
-      {
-        label: 'Adaptar el actual',
-        onClick: (close) => {
-          close();
-          editor.resize(p.w, p.h, { scaleContent: true });
-        },
-      },
-      {
-        label: 'Empezar en blanco',
-        primary: true,
-        onClick: (close) => {
-          close();
-          startBlank(p.w, p.h);
-        },
-      },
-    ],
-  );
-}
-
-/** Miniatura de una plantilla: se dibuja recién cuando el mosaico está por aparecer en pantalla. */
-function useLazyThumb(tpl: TemplateDef) {
-  const ref = useRef<HTMLButtonElement>(null);
-  const [thumb, setThumb] = useState(() => cachedThumb(tpl.id));
-  useEffect(() => {
-    if (thumb) return;
-    let alive = true;
-    const load = () =>
-      renderThumb(tpl).then(
-        (url) => alive && setThumb(url),
-        (e: unknown) => console.error(e),
-      );
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver === 'undefined') {
-      void load();
-      return () => {
-        alive = false;
-      };
-    }
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          io.disconnect();
-          void load();
-        }
-      },
-      // Dentro del panel que se desplaza, se adelantan las que están por aparecer.
-      { root: el.closest('.overflow-y-auto'), rootMargin: '240px 0px' },
-    );
-    io.observe(el);
-    return () => {
-      alive = false;
-      io.disconnect();
-    };
-  }, [tpl, thumb]);
-  return { ref, thumb };
-}
-
-function TemplateTile({ tpl }: { tpl: TemplateDef }) {
-  const { ref, thumb } = useLazyThumb(tpl);
-  return (
-    <button
-      ref={ref}
-      type="button"
-      title={`Usar plantilla: ${tpl.name}`}
-      data-id={tpl.id}
-      onClick={() => void applyTemplate(tpl)}
-      className="group grid min-w-0 gap-1.5 text-left"
-    >
-      <span className="grid aspect-[4/3] place-items-center overflow-hidden rounded-[10px] border border-line bg-panel2 group-hover:border-accent group-focus-visible:border-accent">
-        {thumb ? (
-          <img
-            src={thumb}
-            alt=""
-            decoding="async"
-            className="block max-h-full max-w-full object-contain shadow-[0_2px_8px_rgba(0,0,0,.35)]"
-          />
-        ) : (
-          <i data-wait="" className="size-5 animate-spin rounded-full border-2 border-line border-t-accent" />
-        )}
-      </span>
-      <span className="truncate text-xs font-semibold text-muted">{tpl.name}</span>
-    </button>
-  );
-}
 
 const CAT_NAMES = new Map<Cat, string>(CATEGORIES);
 
@@ -137,7 +28,7 @@ function Gallery({ cat, query }: { cat: Cat; query: string }) {
   return (
     <div className="grid grid-cols-2 items-start gap-2.5">
       {list.map((t) => (
-        <TemplateTile key={t.id} tpl={t} />
+        <TemplateTile key={t.id} tpl={t} onPick={() => void applyTemplate(t)} />
       ))}
     </div>
   );
@@ -182,7 +73,7 @@ export function Panel() {
       <PhotoControls />
       <Section title="Plantillas">
         <Stack>
-          <label className="flex min-h-11 items-center gap-2.5 rounded-[10px] border border-line bg-panel2 px-3 text-muted focus-within:border-accent">
+          <label className="flex min-h-11 items-center gap-2.5 rounded-lg border border-transparent bg-panel2 px-3 text-muted focus-within:border-accent">
             <Icon name="search" />
             <input
               type="search"
@@ -211,7 +102,7 @@ export function Panel() {
               type="button"
               title={`${p.name}: ${p.w} × ${p.h} px`}
               onClick={() => askSize(p)}
-              className="flex flex-col items-start gap-0.5 rounded-[10px] border border-line bg-panel2 px-3 py-2.5 text-left hover:border-accent"
+              className="flex flex-col items-start gap-0.5 rounded-lg border border-transparent bg-panel2 px-3 py-2.5 text-left hover:border-accent"
             >
               <b className="text-[13px] font-semibold">{p.name}</b>
               <small className="text-muted tabular-nums">

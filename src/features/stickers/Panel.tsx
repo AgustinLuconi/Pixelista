@@ -58,7 +58,7 @@ function Preview({ canvas }: { canvas: HTMLCanvasElement | null }) {
   return (
     <div
       data-testid="sticker-preview"
-      className="grid min-h-[180px] place-items-center rounded-[10px] border border-line p-2.5"
+      className="grid min-h-[180px] place-items-center rounded-lg border border-line p-2.5"
       style={{ background: CHECKER }}
     >
       <div

@@ -26,7 +26,7 @@ export function FontPicker({
         aria-expanded={open}
         aria-label={`Fuente: ${value}`}
         onClick={() => setOpen((v) => !v)}
-        className="flex min-h-[38px] w-full items-center justify-between gap-2 rounded-lg border border-line bg-panel2 px-2.5 py-2 text-left text-base hover:border-[#44444f]"
+        className="flex min-h-[42px] w-full items-center justify-between gap-2 rounded-lg border border-transparent bg-panel2 px-2.5 py-2 text-left text-base hover:bg-panel3"
       >
         <span className="truncate" style={face(value)}>
           {value}
@@ -46,8 +46,8 @@ export function FontPicker({
                 setOpen(false);
               }}
               className={cx(
-                'min-h-[40px] truncate rounded-lg border border-line bg-panel2 px-2 text-left text-[15px] hover:border-[#44444f]',
-                'aria-pressed:border-accent aria-pressed:bg-accent-soft',
+                'min-h-[40px] truncate rounded-lg border border-transparent bg-panel2 px-2 text-left text-[15px] hover:bg-panel3',
+                'aria-pressed:bg-accent aria-pressed:text-on-accent',
               )}
               style={face(f)}
             >

@@ -4,6 +4,7 @@ import { TOOLS } from '@/features/registry';
 import { Empty, IconButton } from '@/ui/kit';
 import { PANEL_DEFAULT, PANEL_MAX, snapPanel, stepPanel } from './panelSize';
 import { usePhone } from './phone';
+import { familyOf } from './toolFamily';
 import { groupOf } from './toolGroups';
 
 /** Si una herramienta falla, se muestra un aviso en su panel y el resto de la app sigue andando. */
@@ -87,11 +88,13 @@ function PanelHandle({
 export function PanelHost() {
   const active = useUI((s) => s.activeTool);
   const open = useUI((s) => s.panelOpen);
+  const homeOpen = useUI((s) => s.homeOpen);
   const phone = usePhone();
   const [size, setSize] = useState(PANEL_DEFAULT);
   const [dragHeight, setDragHeight] = useState<number | null>(null);
   const tool = TOOLS.find((t) => t.id === active);
-  const tabs = phone ? (groupOf(active)?.tools ?? []) : [];
+  const group = phone ? groupOf(active) : undefined;
+  const tabs = group?.tools ?? [];
   const hasTabs = tabs.length > 1;
   // En el celular el alto es siempre el mismo, para que el lienzo no salte al cambiar de herramienta.
   const height = phone ? (dragHeight ?? `${size * 100}dvh`) : undefined;
@@ -99,12 +102,18 @@ export function PanelHost() {
     <aside
       aria-live="polite"
       data-panel={active ?? ''}
+      data-family={group?.family ?? familyOf(active)}
+      inert={homeOpen}
       style={{ height }}
-      className={`flex flex-col overflow-hidden border-l border-line bg-panel [grid-area:panel] max-md:rounded-t-2xl max-md:border-t max-md:border-l-0 ${open ? '' : 'max-md:hidden'}`}
+      className={`flex flex-col overflow-hidden [grid-area:panel] max-md:rounded-t-3xl max-md:bg-panel ${open ? '' : 'max-md:hidden'}`}
     >
       {phone && <PanelHandle size={size} onSize={setSize} onDrag={setDragHeight} />}
-      <div className="flex flex-none items-center justify-between gap-2 pt-3.5 pr-3 pb-2 pl-4 max-md:pt-0">
-        <h2 className={hasTabs ? 'sr-only' : 'm-0 font-display text-[17px] font-bold'}>
+      <div className="flex flex-none items-center justify-between gap-2 pt-3 pr-3 pb-3 pl-5 max-md:pb-2 max-md:pl-4 max-md:pt-0">
+        <h2
+          className={
+            hasTabs ? 'sr-only' : 'm-0 font-display text-2xl font-bold tracking-tight max-md:text-xl'
+          }
+        >
           {tool ? (tool.title ?? tool.label) : 'Pixelista'}
         </h2>
         {hasTabs && (
@@ -121,7 +130,7 @@ export function PanelHost() {
                 data-subtool={id}
                 aria-selected={id === active}
                 onClick={() => uiActions.openTool(id)}
-                className="min-h-11 flex-none rounded-lg px-2.5 text-[13px] font-semibold text-muted aria-selected:bg-accent-soft aria-selected:text-accent"
+                className="min-h-11 flex-none rounded-lg px-2.5 text-[13px] font-semibold text-muted aria-selected:bg-accent aria-selected:text-on-accent"
               >
                 {label}
               </button>
@@ -135,7 +144,7 @@ export function PanelHost() {
           onClick={() => uiActions.setPanelOpen(false)}
         />
       </div>
-      <div key={active ?? 'none'} className="flex-1 overflow-y-auto px-4 pt-1 pb-6">
+      <div key={active ?? 'none'} className="flex-1 overflow-y-auto px-5 pt-1 pb-6 max-md:px-4">
         {tool && (
           <ToolBoundary key={tool.id}>
             <tool.Panel />

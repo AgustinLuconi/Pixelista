@@ -5,6 +5,7 @@ import { useUI } from '@/core/store';
 import { Icon } from '@/ui/icons';
 import { Button, IconButton } from '@/ui/kit';
 import { openExport, openHelp, openNewDesign } from './dialogs/open';
+import { openHome } from './homeActions';
 import { InstallButton } from './InstallButton';
 import { SaveStatus } from './SaveStatus';
 
@@ -14,17 +15,23 @@ export function TopBar() {
   const zoom = useUI((s) => s.zoom);
   const fileRef = useRef<HTMLInputElement>(null);
   return (
-    <header className="flex items-center gap-3 border-b border-line bg-rail pr-3 pl-4 [grid-area:top] max-md:gap-1.5 max-md:px-2">
-      <div className="flex items-center gap-2.5 font-display text-lg font-extrabold whitespace-nowrap">
+    <header className="flex items-center gap-3 pr-4 pl-3 [grid-area:top] max-md:gap-1.5 max-md:px-2">
+      <button
+        type="button"
+        title="Ir al inicio"
+        aria-label="Pixelista: ir al inicio"
+        onClick={openHome}
+        className="flex min-h-11 flex-none items-center gap-2.5 rounded-xl px-1.5 font-display text-[21px] font-bold whitespace-nowrap hover:bg-panel2"
+      >
         <img
           src={`${import.meta.env.BASE_URL}logo.svg`}
           alt=""
-          width={28}
-          height={28}
-          className="block size-7"
+          width={36}
+          height={36}
+          className="block size-9"
         />
         <span className="max-md:hidden">Pixelista</span>
-      </div>
+      </button>
       <div className="flex flex-1 items-center justify-center gap-1.5 overflow-x-auto [scrollbar-width:none] max-md:justify-start">
         <Button ghost onClick={openNewDesign} title="Nuevo diseño" className="max-md:px-2.5">
           <Icon name="plus" className="size-5 md:hidden" />
@@ -51,7 +58,7 @@ export function TopBar() {
             void openImages(f);
           }}
         />
-        <span className="mx-1 h-6 w-px flex-none bg-line max-md:hidden" />
+        <span className="w-4 flex-none max-md:hidden" />
         <IconButton
           icon="undo"
           label="Deshacer (Ctrl+Z)"
@@ -64,7 +71,7 @@ export function TopBar() {
           disabled={!canRedo}
           onClick={() => void editor.redo()}
         />
-        <span className="mx-1 h-6 w-px flex-none bg-line max-md:hidden" />
+        <span className="w-4 flex-none max-md:hidden" />
         <div className="flex items-center">
           <IconButton
             icon="zoomOut"
@@ -73,7 +80,6 @@ export function TopBar() {
             onClick={() => editor.zoomAt(editor.zoom / 1.25)}
           />
           <Button
-            ghost
             className="min-w-16 px-2 tabular-nums max-md:min-w-12"
             title="Ajustar a la pantalla (Ctrl + 0)"
             onClick={() => editor.fit()}
@@ -91,7 +97,12 @@ export function TopBar() {
         <SaveStatus className="ml-1 max-md:hidden" />
       </div>
       <InstallButton />
-      <Button primary onClick={openExport} title="Exportar (Ctrl + Shift + E)">
+      <Button
+        primary
+        className="min-h-[46px] rounded-xl px-5 text-[15px] font-bold max-md:min-h-11 max-md:px-4"
+        onClick={openExport}
+        title="Exportar (Ctrl + Shift + E)"
+      >
         Exportar
       </Button>
     </header>

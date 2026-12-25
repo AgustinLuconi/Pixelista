@@ -216,7 +216,7 @@ function BackgroundSection() {
                 aria-pressed={grad?.erData?.gradient === g.name}
                 onClick={() => setGradient(g)}
                 style={{ background: cssGradient(g) }}
-                className="relative aspect-[3/2] overflow-hidden rounded-[10px] border border-line hover:border-accent aria-pressed:border-accent aria-pressed:outline-2 aria-pressed:outline-accent"
+                className="relative aspect-[3/2] overflow-hidden rounded-lg border border-line hover:border-accent aria-pressed:border-accent aria-pressed:outline-2 aria-pressed:outline-accent"
               >
                 <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent px-1.5 py-0.5 text-left text-[11px] font-semibold text-white">
                   {g.name}
@@ -320,7 +320,7 @@ export function Panel() {
               title={def.name}
               aria-label={def.name}
               onClick={() => addShape(def.id)}
-              className="grid aspect-square place-items-center rounded-[10px] border border-line bg-panel2 p-3.5 text-ink hover:border-accent"
+              className="grid aspect-square place-items-center rounded-lg border border-transparent bg-panel2 p-3.5 text-ink hover:border-accent"
             >
               <svg
                 viewBox="-6 -6 112 112"

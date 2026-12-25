@@ -19,6 +19,8 @@ export interface DialogState {
   title: string;
   body: ReactNode;
   actions: DialogAction[];
+  /** Diálogo ancho, en dos columnas en escritorio. */
+  wide: boolean;
 }
 
 export interface BusyState {
@@ -29,6 +31,8 @@ export interface BusyState {
 interface UIState {
   activeTool: string | null;
   panelOpen: boolean;
+  /** Portada ("¿Qué querés crear?") sobre el lienzo. */
+  homeOpen: boolean;
   width: number;
   height: number;
   zoom: number;
@@ -48,6 +52,7 @@ interface UIState {
 export const useUI = create<UIState>(() => ({
   activeTool: null,
   panelOpen: true,
+  homeOpen: false,
   width: 1080,
   height: 1080,
   zoom: 1,
@@ -74,7 +79,10 @@ function showBusy(): void {
 
 export const uiActions = {
   openTool(id: string) {
-    useUI.setState({ activeTool: id, panelOpen: true });
+    useUI.setState({ activeTool: id, panelOpen: true, homeOpen: false });
+  },
+  setHomeOpen(homeOpen: boolean) {
+    useUI.setState({ homeOpen });
   },
   setPanelOpen(open: boolean) {
     useUI.setState({ panelOpen: open });
@@ -88,9 +96,9 @@ export const uiActions = {
     );
   },
   /** Abre un diálogo. Devuelve una función para cerrarlo. */
-  dialog(title: string, body: ReactNode, actions: DialogAction[] = []): () => void {
+  dialog(title: string, body: ReactNode, actions: DialogAction[] = [], wide = false): () => void {
     const id = ++dialogSeq;
-    useUI.setState({ dialog: { id, title, body, actions } });
+    useUI.setState({ dialog: { id, title, body, actions, wide } });
     return () => useUI.setState((s) => (s.dialog?.id === id ? { dialog: null } : {}));
   },
   closeDialog() {

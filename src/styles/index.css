@@ -2,20 +2,29 @@
 
 /* Colores y tipografía de Pixelista. Se usan como clases de Tailwind: bg-panel, text-muted, border-line… */
 @theme {
-  --color-bg: #121214;
-  --color-rail: #18181b;
-  --color-panel: #1c1c20;
-  --color-panel2: #24242a;
-  --color-line: #2e2e36;
-  --color-ink: #f3f3f6;
-  --color-muted: #a3a3ae;
-  --color-dim: #6f6f7a;
+  --color-bg: #15111a;
+  --color-stage: #0d0a10;
+  --color-panel: #211b28;
+  --color-panel2: #2a2432;
+  --color-panel3: #3a3344;
+  --color-line: #3a3344;
+  --color-ink: #f8f5fa;
+  --color-muted: #c4bbcd;
+  --color-dim: #7c7287;
+  /* Los cuatro colores del logo. Cada familia de herramientas usa uno (ver data-family más abajo). */
+  --color-pink: #ff4f7b;
+  --color-mint: #7ff0c4;
+  --color-sun: #ffe08a;
   --color-accent: #ff4f7b;
   --color-on-accent: #1d0710;
   --color-accent-soft: rgb(255 79 123 / 0.16);
-  --color-ok: #3ddc97;
+  --color-ok: #7ff0c4;
   --color-warn: #ffb020;
-  --color-err: #ff5d5d;
+  --color-err: #ff8095;
+  --radius-lg: 0.75rem;
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1.375rem;
+  --radius-3xl: 1.75rem;
   --font-sans: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-display: Outfit, Inter, sans-serif;
 }
@@ -54,18 +63,35 @@
     min-width: 0;
     /* Barras de desplazamiento finas y oscuras. */
     scrollbar-width: thin;
-    scrollbar-color: #3a3a44 transparent;
+    scrollbar-color: #4a4155 transparent;
   }
   button {
     cursor: pointer;
   }
   :focus-visible {
-    outline: 2px solid var(--color-accent);
+    outline: 3px solid var(--color-sun);
     outline-offset: 2px;
   }
   input[type='range'] {
     accent-color: var(--color-accent);
   }
+}
+
+/* Color de cada familia de herramientas: todo lo que usa `accent` adentro toma el color de la familia. */
+[data-family='photo'] {
+  --color-accent: var(--color-mint);
+  --color-on-accent: #05231a;
+  --color-accent-soft: rgb(127 240 196 / 0.16);
+}
+[data-family='assemble'] {
+  --color-accent: var(--color-sun);
+  --color-on-accent: #1f1804;
+  --color-accent-soft: rgb(255 224 138 / 0.16);
+}
+[data-family='layers'] {
+  --color-accent: #fff;
+  --color-on-accent: #15111a;
+  --color-accent-soft: rgb(255 255 255 / 0.14);
 }
 
 /* Fondo a cuadros para ver la transparencia del diseño. */
@@ -85,9 +111,7 @@
 }
 
 .stage-dots {
-  background-color: #0d0d0f;
-  background-image: radial-gradient(#1d1d22 1px, transparent 1px);
-  background-size: 22px 22px;
+  background-color: var(--color-stage);
 }
 
 @keyframes pop {

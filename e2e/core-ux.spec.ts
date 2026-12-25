@@ -30,6 +30,49 @@ test('bienvenida en el lienzo vacío: lleva a la herramienta y se va al haber co
   expect(errors).toEqual([]);
 });
 
+test('portada: volver con el logo conserva el diseño y "Lienzo en blanco" se puede deshacer', async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await openApp(page);
+  const home = page.getByTestId('welcome');
+  await openTool(page, 'text');
+  await page.locator('aside[data-panel]').getByRole('button', { name: 'Agregar un título' }).click();
+  await expect.poll(() => count(page)).toBe(1);
+  await page.getByRole('button', { name: 'Pixelista: ir al inicio' }).click();
+  await expect(home).toBeVisible();
+  // Con el lienzo tapado, los atajos no tocan el diseño.
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('Delete');
+  expect(await count(page)).toBe(1);
+  await home.getByRole('button', { name: 'Seguir con tu diseño' }).click();
+  await expect(home).toBeHidden();
+  expect(await count(page)).toBe(1);
+
+  await page.getByRole('button', { name: 'Pixelista: ir al inicio' }).click();
+  await home.getByRole('button', { name: /Lienzo en blanco/ }).click();
+  await expect(home).toBeHidden();
+  await expect.poll(() => count(page)).toBe(0);
+  await page.getByRole('button', { name: 'Deshacer (Ctrl+Z)' }).click();
+  await expect.poll(() => count(page)).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test('portada: elegir una plantilla y un tamaño', async ({ page }) => {
+  await openApp(page);
+  const home = page.getByTestId('welcome');
+  await home.getByRole('button', { name: 'YouTube', exact: true }).click();
+  await expect(home.locator('[data-id]')).toHaveCount(5);
+  await home.locator('[data-id="yt-gamer"]').click();
+  await expect(home).toBeHidden();
+  await expect(page.getByTestId('size-badge')).toHaveText('1280 × 720 px');
+  await page.getByRole('button', { name: 'Pixelista: ir al inicio' }).click();
+  await home.getByRole('button', { name: /Historia o reel/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Empezar en blanco' }).click();
+  await expect(home).toBeHidden();
+  await expect(page.getByTestId('size-badge')).toHaveText('1080 × 1920 px');
+});
+
 test('atajos: copiar y pegar, Esc, borrar y deshacer en un paso', async ({ page }) => {
   const errors = collectErrors(page);
   await openApp(page);
@@ -97,6 +140,7 @@ test('"Nuevo" se puede deshacer', async ({ page }) => {
 test('zoom con Ctrl + rueda y ajustar a la pantalla', async ({ page, isMobile }) => {
   test.skip(isMobile, 'la rueda del mouse es de escritorio');
   await openApp(page);
+  await page.getByRole('button', { name: /Lienzo en blanco/ }).click();
   const start = await zoom(page);
   const box = (await page.locator('#paper').boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);

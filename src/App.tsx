@@ -5,6 +5,7 @@ import { uiActions, useUI } from '@/core/store';
 import { debounce } from '@/core/util';
 import { TOOLS } from '@/features/registry';
 import { BusyOverlay, DialogHost, Toasts } from '@/layout/Overlays';
+import { Home } from '@/layout/Home';
 import { PanelHost } from '@/layout/PanelHost';
 import { isPhone, usePhone } from '@/layout/phone';
 import { PhoneBar } from '@/layout/PhoneBar';
@@ -63,6 +64,8 @@ async function start(): Promise<void> {
   const first = TOOLS[0];
   if (first) uiActions.openTool(first.id);
   if (isPhone()) uiActions.setPanelOpen(false);
+  // Sin nada dibujado, se arranca en la portada.
+  if (!editor.canvas.getObjects().length) uiActions.setHomeOpen(true);
 }
 
 export function App() {
@@ -71,12 +74,13 @@ export function App() {
   const phone = usePhone();
   const onReady = useCallback(() => void start(), []);
   return (
-    <div className="grid h-dvh grid-cols-[76px_minmax(0,1fr)_320px] grid-rows-[56px_minmax(0,1fr)] [grid-template-areas:'top_top_top'_'rail_stage_panel'] max-lg:grid-cols-[76px_minmax(0,1fr)_280px] max-md:grid-cols-[minmax(0,1fr)] max-md:grid-rows-[52px_minmax(0,1fr)_auto_56px_64px] max-md:[grid-template-areas:'top'_'stage'_'panel'_'actions'_'rail']">
+    <div className="grid h-dvh grid-cols-[100px_minmax(0,1fr)_344px] grid-rows-[68px_minmax(0,1fr)] [grid-template-areas:'top_top_top'_'rail_stage_panel'] max-lg:grid-cols-[88px_minmax(0,1fr)_300px] max-md:grid-cols-[minmax(0,1fr)] max-md:grid-rows-[60px_minmax(0,1fr)_auto_56px_68px] max-md:[grid-template-areas:'top'_'stage'_'panel'_'actions'_'rail']">
       <TopBar />
       <ToolRail />
       <Stage onReady={onReady} />
       <PanelHost />
       {phone && <PhoneBar />}
+      <Home />
       <Toasts />
       <BusyOverlay />
       <DialogHost />

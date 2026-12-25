@@ -351,8 +351,8 @@ function CompareButton({ img, disabled }: { img: Img; disabled: boolean }) {
       aria-pressed={holding}
       title="Mantené apretado para ver la foto sin filtros ni ajustes"
       className={cx(
-        'inline-flex min-h-[38px] w-full touch-none items-center justify-center gap-2 rounded-[9px] border px-3.5 text-[12.5px] font-semibold select-none disabled:cursor-default disabled:opacity-40',
-        holding ? 'border-accent bg-accent-soft' : 'border-line bg-panel2 hover:border-[#44444f]',
+        'inline-flex min-h-[42px] w-full touch-none items-center justify-center gap-2 rounded-lg border px-3.5 text-[12.5px] font-semibold select-none disabled:cursor-default disabled:opacity-40',
+        holding ? 'border-accent bg-accent-soft' : 'border-transparent bg-panel2 hover:bg-panel3',
       )}
       onPointerDown={(e) => {
         if (e.button === 0) setHolding(true);
